@@ -1,0 +1,90 @@
+From: Emma-yyuan <yyuantim@163.com>
+Subject: [PATCH] Dopame (new feature): Simplified Chinese interface
+
+---
+diff --git a/frontend/src/components/header.jsx b/frontend/src/components/header.jsx
+index fff640a..3f66b60 100644
+--- a/frontend/src/components/header.jsx
++++ b/frontend/src/components/header.jsx
+@@ -98,6 +98,7 @@ export function Header(props) {
+         <select aria-label={props.t()('header.locale')} onChange={props.onLocaleChange} value={props.locale}>
+           <option value="en">English</option>
+           <option value="es">Español</option>
++          <option value="zh">中文</option>
+         </select>
+       </div>
+     </header>
+diff --git a/frontend/src/i18n/index.jsx b/frontend/src/i18n/index.jsx
+index fee12a4..5a3d56b 100644
+--- a/frontend/src/i18n/index.jsx
++++ b/frontend/src/i18n/index.jsx
+@@ -4,11 +4,13 @@ import { makePersisted } from '@solid-primitives/storage';
+ import { flatten, resolveTemplate, translator } from '@solid-primitives/i18n';
+ 
+ // Supported locales
+-const SUPPORTED = ['en', 'es'];
++const SUPPORTED = ['en', 'es', 'zh'];
+ 
+ // Dictionaries (imported from separate files or defined here)
+ import en from './locales/en.js';
+ import es from './locales/es.js';
++// Dopame OS (new feature): Simplified Chinese.
++import zh from './locales/zh.js';
+ 
+ /**
+  * Detects the user's preferred locale.
+@@ -35,7 +37,7 @@ const [locale, setLocale] = makePersisted(
+ );
+ 
+ // Create memoized flattened dictionary based on current locale
+-const dict = createMemo(() => flatten(locale() === 'es' ? es : en));
++const dict = createMemo(() => flatten(locale() === 'es' ? es : locale() === 'zh' ? zh : en));
+ 
+ // Translation function that uses the current dict
+ const t = createMemo(() => translator(dict, resolveTemplate));
+diff --git a/frontend/src/i18n/locales/zh.js b/frontend/src/i18n/locales/zh.js
+new file mode 100644
+index 0000000..c215319
+--- /dev/null
++++ b/frontend/src/i18n/locales/zh.js
+@@ -0,0 +1,40 @@
++// Dopame OS (new feature): Simplified Chinese.
++export default {
++	common: {
++		confirm: "确定", cancel: "取消", card: "卡片", lane: "列", noTagsFound: "没有找到标签", close: "关闭",
++	},
++	header: {
++		searchPlaceholder: "搜索卡片", filterByTag: "按标签筛选", filterNone: "全部",
++		sortBy: "排序",
++		sort: { manually: "手动", nameAsc: "名称（A-Z）", nameDesc: "名称（Z-A）", tagsAsc: "标签（A-Z）", tagsDesc: "标签（Z-A）", dueAsc: "到期日 {{date}}", dueDesc: "到期日 {{date}}", lastUpdated: "最近修改", createdFirst: "最早创建" },
++		viewMode: "视图",
++		view: { extended: "宽松", regular: "标准", compact: "紧凑", tight: "极简" },
++		newLane: "新建列", selectCards: "多选卡片", exitSelection: "退出多选", locale: "语言",
++	},
++	card: { due: "{{date}} 到期" },
++	cardName: { rename: "重命名", duplicate: "复制一份", delete: "删除", showOptions: "更多操作" },
++	laneName: { rename: "重命名", setLimit: "设置卡片上限", deleteCard: "删除卡片", deleteLane: "删除列", createCard: "新建卡片", showOptions: "更多操作" },
++	expandedCard: {
++		addTag: "添加标签", changeColor: "换颜色", deleteTag: "删除标签", dueDate: "到期日",
++		minimize: "缩小", expand: "放大", colorOption: "颜色 {{n}}", rename: "点击重命名",
++		tagError: { duplicate: "标签重复" },
++	},
++	bulk: {
++		selected: "已选 {{count}} 张卡片", selected_plural: "已选 {{count}} 张卡片",
++		addTags: "添加标签", removeTags: "移除标签", setDueDate: "设置到期日", delete: "删除", clearSelection: "取消选择",
++		tagSearchPlaceholder: "搜索标签", removeTagPlaceholder: "移除标签", createTag: '新建"{{tag}}"',
++		deleteConfirm: "删除所选卡片？", deleteConfirm_plural: "删除所选卡片？",
++	},
++	validation: {
++		mustHaveName: "名称不能为空", hiddenByDot: "以点开头的名称会被隐藏", duplicateName: "名称重复",
++		forbiddenChars: "含有不能用的字符", noMdExtension: "不要带 .md 后缀", prohibitedName: "这个名称不能用",
++	},
++	dopame: {
++		dueReminder: "到期提醒", overdue: "已过期（{{count}}）：", dueToday: "今天到期（{{count}}）：",
++		exportBoard: "导出看板", exportText: "看板内容（Markdown）", copy: "复制", download: "下载 .md",
++		copied: "已复制到剪贴板。", copyFailed: "复制失败，请选中文字后手动复制。", downloaded: "已保存为 {{file}}。",
++		limitPrompt: "{{lane}} 最多放几张卡片（留空表示不限）", limitInput: "卡片上限", ok: "确定",
++		overLimit: "超过上限 {{limit}}", copySuffix: "副本",
++	},
++	keyboard: { title: "快捷键", sections: { navigation: "移动", cardActions: "卡片操作", general: "通用" }, shortcuts: {} },
++}

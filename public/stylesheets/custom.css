@@ -1,1 +1,2 @@
-@import url(./color-themes/adwaita.css);
+/* Dopame OS: a calmer default theme; the upstream themes stay next to it. */
+@import url(./color-themes/dopame.css);

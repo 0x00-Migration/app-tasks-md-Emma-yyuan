@@ -1,0 +1,46 @@
+/* Dopame OS: the default colour theme of this app (light and dark follow the system). */
+:root {
+  --color-accent: #6b93ff;
+  --color-foreground: #e8ecf7;
+  --color-background-1: #111726;
+  --color-background-2: #192033;
+  --color-background-3: #222b42;
+  --color-background-4: #2f3a56;
+  --color-alt-1: #9b3442;
+  --color-alt-2: #9a5523;
+  --color-alt-3: #866c18;
+  --color-alt-4: #6b5140;
+  --color-alt-5: #23744b;
+  --color-alt-6: #64409a;
+  --color-alt-7: #3057a8;
+  --dp-card: #222b42;
+  --dp-card-hover: #28324c;
+  --dp-shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 4px 12px rgba(0, 0, 0, 0.25);
+  --dp-shadow-hover: 0 2px 4px rgba(0, 0, 0, 0.4), 0 10px 24px rgba(0, 0, 0, 0.35);
+  --dp-muted: #9aa6c2;
+  --dp-header: rgba(25, 32, 51, 0.92);
+}
+
+@media (prefers-color-scheme: light) {
+  :root {
+    --color-accent: #3b6cf6;
+    --color-foreground: #1f2a44;
+    --color-background-1: #eef2f8;
+    --color-background-2: #e4e9f2;
+    --color-background-3: #ffffff;
+    --color-background-4: #dde3ee;
+    --color-alt-1: #ffc9cd;
+    --color-alt-2: #ffd9b3;
+    --color-alt-3: #ffeaa3;
+    --color-alt-4: #ead6c4;
+    --color-alt-5: #c3efd3;
+    --color-alt-6: #e3d1fb;
+    --color-alt-7: #cadcff;
+    --dp-card: #ffffff;
+    --dp-card-hover: #ffffff;
+    --dp-shadow: 0 1px 2px rgba(31, 42, 68, 0.06), 0 4px 12px rgba(31, 42, 68, 0.06);
+    --dp-shadow-hover: 0 2px 4px rgba(31, 42, 68, 0.08), 0 12px 24px rgba(31, 42, 68, 0.12);
+    --dp-muted: #6b7896;
+    --dp-header: rgba(255, 255, 255, 0.92);
+  }
+}

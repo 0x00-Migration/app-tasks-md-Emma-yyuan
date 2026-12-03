@@ -30090,6 +30090,7 @@ var require_server = __commonJS(function() {
   }
   router.get("/title", getTitle);
   async function getResource(ctx) {
+    ensureStarterBoard(ctx);
     const path = ctx.request.url.substring("/resources".length);
     const resources = await fs.promises.readdir(`${TASKS_DIR}/${decodeURIComponent(path)}`, { withFileTypes: true }).catch((err) => {
       console.log(err.code);
@@ -30192,6 +30193,7 @@ var require_server = __commonJS(function() {
   }
   router.put("/sort/:path*", updateSort);
   async function getSort(ctx) {
+    ensureStarterBoard(ctx);
     const subPath = decodeURIComponent(ctx.request.url.substring("/sort".length));
     const sort = await fs.promises.readFile(`${CONFIG_DIR}/sort.json`).then((res) => JSON.parse(res.toString())).catch((err) => []);
     const pathSort = JSON.stringify(sort[subPath]);
@@ -30265,6 +30267,90 @@ var require_server = __commonJS(function() {
   console.log("API starting at " + PORT);
   fs.mkdirSync(TASKS_DIR, { recursive: true });
   fs.mkdirSync(`${CONFIG_DIR}/images`, { recursive: true });
+  var STARTER = {
+    zh: {
+      lanes: ["待办", "进行中", "已完成"],
+      cards: (day) => [
+        {
+          "欢迎使用 Tasks.md": [
+            "[tag:说明]",
+            "",
+            "每一列是一个文件夹，每张卡片是一个 Markdown 文件。",
+            "",
+            "- 点列名旁的 **+** 新建卡片，按住卡片拖到别的列。",
+            "- 打开卡片，点“添加标签”给它加标签，再用顶部的“按标签筛选”只看这一类。",
+            "- 打开卡片设置到期日，今天到期和过期的卡片会显示在顶部的提醒栏。",
+            "- 列名旁的 ⋮ 菜单里可以设置这一列最多放几张卡片。",
+            "- 顶部的“导出看板”把整个看板导出成一份 Markdown。",
+            "",
+            "这几张示例卡片看完都可以删掉。"
+          ],
+          "试试把我拖到“进行中”": ["[tag:示例]", `[due:${day(3)}]`, "", "按住这张卡片，拖到旁边的列。"]
+        },
+        { "今天要做的事": ["[tag:示例]", `[due:${day(0)}]`, "", "这张卡片今天到期，所以顶部出现了提醒。"] },
+        { "打开看板": ["[tag:示例]", "", "做完的事放在这一列。"] }
+      ]
+    },
+    en: {
+      lanes: ["To do", "In progress", "Done"],
+      cards: (day) => [
+        {
+          "Welcome to Tasks.md": [
+            "[tag:Guide]",
+            "",
+            "Every lane is a folder and every card is a Markdown file.",
+            "",
+            "- Click **+** next to a lane name to create a card; drag a card to move it.",
+            "- Open a card and click Add tag, then use Filter by tag at the top to see only those cards.",
+            "- Give a card a due date in the card; cards due today or overdue show in the bar at the top.",
+            "- The ⋮ menu of a lane sets how many cards the lane may hold.",
+            "- Export board at the top exports the whole board as one Markdown file.",
+            "",
+            "Delete these sample cards when you are done with them."
+          ],
+          "Drag me to In progress": ["[tag:Sample]", `[due:${day(3)}]`, "", "Hold this card and drag it to the next lane."]
+        },
+        { "Today's task": ["[tag:Sample]", `[due:${day(0)}]`, "", "This card is due today, so the bar at the top reminds you."] },
+        { "Open the board": ["[tag:Sample]", "", "Finished work goes in this lane."] }
+      ]
+    }
+  };
+  var starterPending = false;
+  try {
+    starterPending = fs.readdirSync(TASKS_DIR).length === 0 && !fs.existsSync(`${CONFIG_DIR}/sort.json`);
+  } catch (error) {
+    console.error("could not check for a new board", error);
+  }
+  function ensureStarterBoard(ctx) {
+    if (!starterPending)
+      return;
+    starterPending = false;
+    try {
+      if (fs.readdirSync(TASKS_DIR).length !== 0 || fs.existsSync(`${CONFIG_DIR}/sort.json`))
+        return;
+      const language = String(ctx.get("accept-language") || "").trim().toLowerCase();
+      const starter = language.startsWith("zh") ? STARTER.zh : STARTER.en;
+      const day = (offset) => {
+        const date = new Date(Date.now() + offset * 86400000);
+        const pad = (n) => String(n).padStart(2, "0");
+        return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+      };
+      const cards = starter.cards(day);
+      const sort = {};
+      starter.lanes.forEach((lane, index) => {
+        fs.mkdirSync(`${TASKS_DIR}/${lane}`, { recursive: true });
+        sort[lane] = Object.keys(cards[index]);
+        for (const [name, lines] of Object.entries(cards[index])) {
+          fs.writeFileSync(`${TASKS_DIR}/${lane}/${name}.md`, lines.join(`
+`) + `
+`);
+        }
+      });
+      fs.writeFileSync(`${CONFIG_DIR}/sort.json`, JSON.stringify({ "": sort }));
+    } catch (error) {
+      console.error("could not create the starter board", error);
+    }
+  }
   if (PUID && PGID) {
     fs.promises.chown(CONFIG_DIR, PUID, PGID);
   }

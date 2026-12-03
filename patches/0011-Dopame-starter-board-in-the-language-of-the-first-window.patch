@@ -1,0 +1,142 @@
+From: Emma-yyuan <yyuantim@163.com>
+Subject: [PATCH] Dopame: the starter board is written in the language of the first window (Chinese or English)
+
+---
+diff --git a/backend/server.js b/backend/server.js
+index 630a9f4..add59ce 100644
+--- a/backend/server.js
++++ b/backend/server.js
+@@ -62,6 +62,7 @@ async function getTitle(ctx) {
+ router.get("/title", getTitle);
+ 
+ async function getResource(ctx) {
++  ensureStarterBoard(ctx);
+   const path = ctx.request.url.substring("/resources".length);
+   const resources = await fs.promises.readdir(
+     `${TASKS_DIR}/${decodeURIComponent(path)}`,
+@@ -228,6 +229,7 @@ async function updateSort(ctx) {
+ router.put("/sort/:path*", updateSort);
+ 
+ async function getSort(ctx) {
++  ensureStarterBoard(ctx);
+   const subPath = decodeURIComponent(ctx.request.url.substring("/sort".length));
+   const sort = await fs.promises
+     .readFile(`${CONFIG_DIR}/sort.json`)
+@@ -349,24 +351,17 @@ console.log('API starting at ' + PORT)
+ // entrypoint did this in a shell script).
+ fs.mkdirSync(TASKS_DIR, { recursive: true });
+ fs.mkdirSync(`${CONFIG_DIR}/images`, { recursive: true });
+-// Dopame OS: a new board starts with three lanes in order and one card that says
+-// how to use it, instead of an empty page. Only when the tasks folder is empty
+-// and the board was never set up (no sort.json), so a user's own board, even an
+-// emptied one, is never touched.
+-try {
+-  const firstStart =
+-    fs.readdirSync(TASKS_DIR).length === 0 && !fs.existsSync(`${CONFIG_DIR}/sort.json`);
+-  if (firstStart) {
+-    const lanes = ["待办", "进行中", "已完成"];
+-    for (const lane of lanes) fs.mkdirSync(`${TASKS_DIR}/${lane}`, { recursive: true });
+-    // Dates for the sample cards: today and three days from now, as YYYY-MM-DD.
+-    const day = (offset) => {
+-      const date = new Date(Date.now() + offset * 86400000);
+-      const pad = (n) => String(n).padStart(2, "0");
+-      return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+-    };
+-    const cards = {
+-      [lanes[0]]: {
++// Dopame OS: a new board starts with three lanes in order and sample cards that
++// show how to use it, instead of an empty page. Lane and card names are folder
++// and file names, so they are written once, in the language of the first window
++// that opens the board (its Accept-Language), and never change after that. Only
++// when the tasks folder is empty and the board was never set up (no sort.json),
++// so a user's own board, even an emptied one, is never touched.
++const STARTER = {
++  zh: {
++    lanes: ["待办", "进行中", "已完成"],
++    cards: (day) => [
++      {
+         "欢迎使用 Tasks.md": [
+           "[tag:说明]",
+           "",
+@@ -382,24 +377,70 @@ try {
+         ],
+         "试试把我拖到“进行中”": ["[tag:示例]", `[due:${day(3)}]`, "", "按住这张卡片，拖到旁边的列。"],
+       },
+-      [lanes[1]]: {
+-        "今天要做的事": ["[tag:示例]", `[due:${day(0)}]`, "", "这张卡片今天到期，所以顶部出现了提醒。"],
+-      },
+-      [lanes[2]]: {
+-        "打开看板": ["[tag:示例]", "", "做完的事放在这一列。"],
++      { "今天要做的事": ["[tag:示例]", `[due:${day(0)}]`, "", "这张卡片今天到期，所以顶部出现了提醒。"] },
++      { "打开看板": ["[tag:示例]", "", "做完的事放在这一列。"] },
++    ],
++  },
++  en: {
++    lanes: ["To do", "In progress", "Done"],
++    cards: (day) => [
++      {
++        "Welcome to Tasks.md": [
++          "[tag:Guide]",
++          "",
++          "Every lane is a folder and every card is a Markdown file.",
++          "",
++          "- Click **+** next to a lane name to create a card; drag a card to move it.",
++          "- Open a card and click Add tag, then use Filter by tag at the top to see only those cards.",
++          "- Give a card a due date in the card; cards due today or overdue show in the bar at the top.",
++          "- The ⋮ menu of a lane sets how many cards the lane may hold.",
++          "- Export board at the top exports the whole board as one Markdown file.",
++          "",
++          "Delete these sample cards when you are done with them.",
++        ],
++        "Drag me to In progress": ["[tag:Sample]", `[due:${day(3)}]`, "", "Hold this card and drag it to the next lane."],
+       },
++      { "Today's task": ["[tag:Sample]", `[due:${day(0)}]`, "", "This card is due today, so the bar at the top reminds you."] },
++      { "Open the board": ["[tag:Sample]", "", "Finished work goes in this lane."] },
++    ],
++  },
++};
++
++let starterPending = false;
++try {
++  starterPending =
++    fs.readdirSync(TASKS_DIR).length === 0 && !fs.existsSync(`${CONFIG_DIR}/sort.json`);
++} catch (error) {
++  console.error("could not check for a new board", error);
++}
++
++// Called at the start of every read of the board; does something only once.
++function ensureStarterBoard(ctx) {
++  if (!starterPending) return;
++  starterPending = false;
++  try {
++    if (fs.readdirSync(TASKS_DIR).length !== 0 || fs.existsSync(`${CONFIG_DIR}/sort.json`)) return;
++    const language = String(ctx.get("accept-language") || "").trim().toLowerCase();
++    const starter = language.startsWith("zh") ? STARTER.zh : STARTER.en;
++    // Dates for the sample cards: today and three days from now, as YYYY-MM-DD.
++    const day = (offset) => {
++      const date = new Date(Date.now() + offset * 86400000);
++      const pad = (n) => String(n).padStart(2, "0");
++      return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+     };
++    const cards = starter.cards(day);
+     const sort = {};
+-    for (const lane of lanes) {
+-      sort[lane] = Object.keys(cards[lane]);
+-      for (const [name, lines] of Object.entries(cards[lane])) {
++    starter.lanes.forEach((lane, index) => {
++      fs.mkdirSync(`${TASKS_DIR}/${lane}`, { recursive: true });
++      sort[lane] = Object.keys(cards[index]);
++      for (const [name, lines] of Object.entries(cards[index])) {
+         fs.writeFileSync(`${TASKS_DIR}/${lane}/${name}.md`, lines.join("\n") + "\n");
+       }
+-    }
++    });
+     fs.writeFileSync(`${CONFIG_DIR}/sort.json`, JSON.stringify({ "": sort }));
++  } catch (error) {
++    console.error("could not create the starter board", error);
+   }
+-} catch (error) {
+-  console.error("could not create the starter board", error);
+ }
+ if (PUID && PGID) {
+   fs.promises.chown(CONFIG_DIR, PUID, PGID);

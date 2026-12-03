@@ -1,0 +1,301 @@
+From: Emma-yyuan <yyuantim@163.com>
+Subject: [PATCH] Dopame: a cleaner look and a calmer default theme
+
+---
+diff --git a/frontend/public/stylesheets/color-themes/dopame.css b/frontend/public/stylesheets/color-themes/dopame.css
+new file mode 100644
+index 0000000..88f670f
+--- /dev/null
++++ b/frontend/public/stylesheets/color-themes/dopame.css
+@@ -0,0 +1,46 @@
++/* Dopame OS: the default colour theme of this app (light and dark follow the system). */
++:root {
++  --color-accent: #6b93ff;
++  --color-foreground: #e8ecf7;
++  --color-background-1: #111726;
++  --color-background-2: #192033;
++  --color-background-3: #222b42;
++  --color-background-4: #2f3a56;
++  --color-alt-1: #9b3442;
++  --color-alt-2: #9a5523;
++  --color-alt-3: #866c18;
++  --color-alt-4: #6b5140;
++  --color-alt-5: #23744b;
++  --color-alt-6: #64409a;
++  --color-alt-7: #3057a8;
++  --dp-card: #222b42;
++  --dp-card-hover: #28324c;
++  --dp-shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 4px 12px rgba(0, 0, 0, 0.25);
++  --dp-shadow-hover: 0 2px 4px rgba(0, 0, 0, 0.4), 0 10px 24px rgba(0, 0, 0, 0.35);
++  --dp-muted: #9aa6c2;
++  --dp-header: rgba(25, 32, 51, 0.92);
++}
++
++@media (prefers-color-scheme: light) {
++  :root {
++    --color-accent: #3b6cf6;
++    --color-foreground: #1f2a44;
++    --color-background-1: #eef2f8;
++    --color-background-2: #e4e9f2;
++    --color-background-3: #ffffff;
++    --color-background-4: #dde3ee;
++    --color-alt-1: #ffc9cd;
++    --color-alt-2: #ffd9b3;
++    --color-alt-3: #ffeaa3;
++    --color-alt-4: #ead6c4;
++    --color-alt-5: #c3efd3;
++    --color-alt-6: #e3d1fb;
++    --color-alt-7: #cadcff;
++    --dp-card: #ffffff;
++    --dp-card-hover: #ffffff;
++    --dp-shadow: 0 1px 2px rgba(31, 42, 68, 0.06), 0 4px 12px rgba(31, 42, 68, 0.06);
++    --dp-shadow-hover: 0 2px 4px rgba(31, 42, 68, 0.08), 0 12px 24px rgba(31, 42, 68, 0.12);
++    --dp-muted: #6b7896;
++    --dp-header: rgba(255, 255, 255, 0.92);
++  }
++}
+\ No newline at end of file
+diff --git a/frontend/public/stylesheets/custom.css b/frontend/public/stylesheets/custom.css
+index 2802175..1dd7070 100644
+--- a/frontend/public/stylesheets/custom.css
++++ b/frontend/public/stylesheets/custom.css
+@@ -1 +1,2 @@
+-@import url(./color-themes/adwaita.css);
++/* Dopame OS: a calmer default theme; the upstream themes stay next to it. */
++@import url(./color-themes/dopame.css);
+diff --git a/frontend/src/stylesheets/index.css b/frontend/src/stylesheets/index.css
+index 0cdc859..d2c1085 100644
+--- a/frontend/src/stylesheets/index.css
++++ b/frontend/src/stylesheets/index.css
+@@ -978,4 +978,229 @@ dialog.confirm-dialog, dialog.export-dialog {
+   color: var(--color-foreground);
+ }
+ dialog.confirm-dialog { width: min(420px, 90vw); }
+-dialog.export-dialog { width: min(720px, 90vw); }
+\ No newline at end of file
++dialog.export-dialog { width: min(720px, 90vw); }
++
++/* Dopame OS: a cleaner look. Colours come from the theme in
++   public/stylesheets/color-themes/dopame.css; every control keeps its place. */
++html,
++body,
++input,
++button,
++select {
++  font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", -apple-system, system-ui, sans-serif;
++}
++
++.app-header {
++  gap: 10px 14px;
++  padding: 12px 24px;
++  background: var(--dp-header, var(--color-background-2));
++  border-bottom: 1px solid var(--color-background-4);
++  box-shadow: 0 1px 8px rgba(0, 0, 0, 0.04);
++  backdrop-filter: blur(8px);
++}
++
++.app-header__group-item-label {
++  color: var(--dp-muted, inherit);
++  font-size: 0.85rem;
++}
++
++input,
++select {
++  background: var(--color-background-1);
++  border: 1px solid var(--color-background-4);
++  border-radius: 8px;
++  transition: border-color 0.15s, box-shadow 0.15s;
++}
++
++input:focus,
++select:focus {
++  outline: none;
++  border-color: var(--color-accent);
++  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent) 22%, transparent);
++}
++
++.search-input {
++  padding-left: 34px;
++  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%238a97b2' stroke-width='2.4' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E");
++  background-repeat: no-repeat;
++  background-position: 11px center;
++}
++
++button {
++  border-radius: 8px;
++  background: var(--color-background-4);
++  font-weight: 500;
++}
++
++.app-header > button {
++  background: transparent;
++  border: 1px solid var(--color-background-4);
++}
++
++.app-header > button:hover {
++  filter: none;
++  border-color: var(--color-accent);
++  color: var(--color-accent);
++}
++
++button:focus-visible,
++.card:focus-visible {
++  outline: 3px solid color-mix(in srgb, var(--color-accent) 45%, transparent);
++  outline-offset: 2px;
++}
++
++.lanes {
++  gap: 20px;
++  padding: 22px 24px;
++}
++
++.lane__header {
++  margin-bottom: 10px;
++  padding: 0 4px;
++}
++
++.lane__header-name {
++  font-size: 1rem;
++  font-weight: 700;
++  display: flex;
++  align-items: center;
++  gap: 8px;
++}
++
++.lane__header-name::before {
++  content: "";
++  flex-shrink: 0;
++  width: 10px;
++  height: 10px;
++  border-radius: 50%;
++  background: var(--dp-lane, var(--color-accent));
++}
++
++.lane { --dp-lane: #3b6cf6; }
++.lane:nth-child(4n + 2) { --dp-lane: #f29b38; }
++.lane:nth-child(4n + 3) { --dp-lane: #2fb871; }
++.lane:nth-child(4n + 4) { --dp-lane: #a46bf0; }
++
++.lane__header .tag {
++  padding: 2px 8px;
++  border-radius: 999px;
++  background: var(--color-background-4);
++}
++
++.lane__header .tag h5,
++.lane__header .counter {
++  color: var(--dp-muted, inherit);
++  font-weight: 600;
++}
++
++.lane__content {
++  background: var(--color-background-2);
++  border-radius: 14px;
++  border-top: 3px solid var(--dp-lane, var(--color-accent));
++  padding: 10px;
++  gap: 10px;
++}
++
++.card {
++  background: var(--dp-card, var(--color-background-3));
++  border: 1px solid transparent;
++  border-radius: 10px;
++  padding: 12px 12px 12px 14px;
++  box-shadow: var(--dp-shadow);
++  transition: translate 0.25s, box-shadow 0.15s, border-color 0.15s, transform 0.15s;
++}
++
++.card:hover {
++  background: var(--dp-card-hover, var(--dp-card));
++  box-shadow: var(--dp-shadow-hover);
++  border-color: color-mix(in srgb, var(--dp-lane, var(--color-accent)) 35%, transparent);
++  transform: translateY(-1px);
++}
++
++@media (prefers-reduced-motion: reduce) {
++  .card,
++  .card:hover {
++    transition: none;
++    transform: none;
++  }
++}
++
++.card__name {
++  font-size: 0.95rem;
++  font-weight: 600;
++  line-height: 1.35rem;
++}
++
++.card__toolbar .header-buttons {
++  opacity: 0.45;
++  transition: opacity 0.15s;
++}
++
++.card:hover .card__toolbar .header-buttons,
++.card:focus-within .card__toolbar .header-buttons {
++  opacity: 1;
++}
++
++.card__tags {
++  gap: 6px;
++}
++
++.tag {
++  padding: 3px 9px;
++  border-radius: 999px;
++}
++
++.tag h5 {
++  font-size: 0.75rem;
++  font-weight: 600;
++}
++
++.card__due-date:not(:empty) {
++  margin-top: 10px;
++  padding: 3px 9px 3px 24px;
++  border-radius: 999px;
++  font-size: 0.75rem;
++  font-weight: 600;
++  color: var(--dp-muted, inherit);
++  background: var(--color-background-2)
++    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%238a97b2' stroke-width='2.6' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7v5l3 2'/%3E%3C/svg%3E")
++    no-repeat 9px center;
++}
++
++.card__due-date--past-time:not(:empty) {
++  color: #d23a4a;
++  background-color: color-mix(in srgb, #d23a4a 12%, transparent);
++}
++
++.card__due-date--in-time:not(:empty) {
++  color: #1f9d5c;
++  background-color: color-mix(in srgb, #1f9d5c 12%, transparent);
++}
++
++.due-reminder {
++  margin: 14px 24px 0;
++  padding: 10px 14px;
++  border-radius: 12px;
++  background: color-mix(in srgb, #f29b38 14%, var(--color-background-3));
++  border: 1px solid color-mix(in srgb, #f29b38 35%, transparent);
++}
++
++.due-reminder__card {
++  background: var(--color-background-3);
++  box-shadow: var(--dp-shadow);
++}
++
++.dialog__body,
++[popover] > button {
++  background: var(--dp-card, var(--color-background-2));
++}
++
++[popover] {
++  border-radius: 10px;
++  overflow: hidden;
++}
++
++[popover] > button:hover {
++  filter: none;
++  background: var(--color-background-2);
++}

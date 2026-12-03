@@ -1,0 +1,51 @@
+From: Emma-yyuan <yyuantim@163.com>
+Subject: [PATCH] Dopame: a new board starts with three lanes in order and a guide card
+
+---
+diff --git a/backend/server.js b/backend/server.js
+index a17af3a..95b749e 100644
+--- a/backend/server.js
++++ b/backend/server.js
+@@ -349,6 +349,42 @@ console.log('API starting at ' + PORT)
+ // entrypoint did this in a shell script).
+ fs.mkdirSync(TASKS_DIR, { recursive: true });
+ fs.mkdirSync(`${CONFIG_DIR}/images`, { recursive: true });
++// Dopame OS: a new board starts with three lanes in order and one card that says
++// how to use it, instead of an empty page. Only when the tasks folder is empty
++// and the board was never set up (no sort.json), so a user's own board, even an
++// emptied one, is never touched.
++try {
++  const firstStart =
++    fs.readdirSync(TASKS_DIR).length === 0 && !fs.existsSync(`${CONFIG_DIR}/sort.json`);
++  if (firstStart) {
++    const lanes = ["待办", "进行中", "已完成"];
++    for (const lane of lanes) fs.mkdirSync(`${TASKS_DIR}/${lane}`, { recursive: true });
++    const welcome = "欢迎使用 Tasks.md";
++    fs.writeFileSync(
++      `${TASKS_DIR}/${lanes[0]}/${welcome}.md`,
++      [
++        "[tag:说明]",
++        "",
++        "每一列是一个文件夹，每张卡片是一个 Markdown 文件。",
++        "",
++        "- 点列名旁的 **+** 新建卡片，拖动卡片换列。",
++        "- 在卡片里写 `[tag:名字]` 加标签，用顶部的筛选只看某个标签。",
++        "- 打开卡片设置到期日，到期的卡片会显示在顶部的提醒栏。",
++        "- 列的 ⋮ 菜单里可以设置这一列最多放几张卡片。",
++        "- 顶部的“导出看板”把整个看板导出成一份 Markdown。",
++        "",
++        "看完可以删掉这张卡片。",
++        "",
++      ].join("\n"),
++    );
++    fs.writeFileSync(
++      `${CONFIG_DIR}/sort.json`,
++      JSON.stringify({ "": { [lanes[0]]: [welcome], [lanes[1]]: [], [lanes[2]]: [] } }),
++    );
++  }
++} catch (error) {
++  console.error("could not create the starter board", error);
++}
+ if (PUID && PGID) {
+   fs.promises.chown(CONFIG_DIR, PUID, PGID);
+ }

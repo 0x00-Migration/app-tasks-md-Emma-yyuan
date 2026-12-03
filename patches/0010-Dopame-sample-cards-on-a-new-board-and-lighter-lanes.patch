@@ -1,0 +1,106 @@
+From: Emma-yyuan <yyuantim@163.com>
+Subject: [PATCH] Dopame: sample cards on a new board; lighter lanes and an empty-lane drop area
+
+---
+diff --git a/backend/server.js b/backend/server.js
+index 95b749e..630a9f4 100644
+--- a/backend/server.js
++++ b/backend/server.js
+@@ -359,28 +359,44 @@ try {
+   if (firstStart) {
+     const lanes = ["待办", "进行中", "已完成"];
+     for (const lane of lanes) fs.mkdirSync(`${TASKS_DIR}/${lane}`, { recursive: true });
+-    const welcome = "欢迎使用 Tasks.md";
+-    fs.writeFileSync(
+-      `${TASKS_DIR}/${lanes[0]}/${welcome}.md`,
+-      [
+-        "[tag:说明]",
+-        "",
+-        "每一列是一个文件夹，每张卡片是一个 Markdown 文件。",
+-        "",
+-        "- 点列名旁的 **+** 新建卡片，拖动卡片换列。",
+-        "- 在卡片里写 `[tag:名字]` 加标签，用顶部的筛选只看某个标签。",
+-        "- 打开卡片设置到期日，到期的卡片会显示在顶部的提醒栏。",
+-        "- 列的 ⋮ 菜单里可以设置这一列最多放几张卡片。",
+-        "- 顶部的“导出看板”把整个看板导出成一份 Markdown。",
+-        "",
+-        "看完可以删掉这张卡片。",
+-        "",
+-      ].join("\n"),
+-    );
+-    fs.writeFileSync(
+-      `${CONFIG_DIR}/sort.json`,
+-      JSON.stringify({ "": { [lanes[0]]: [welcome], [lanes[1]]: [], [lanes[2]]: [] } }),
+-    );
++    // Dates for the sample cards: today and three days from now, as YYYY-MM-DD.
++    const day = (offset) => {
++      const date = new Date(Date.now() + offset * 86400000);
++      const pad = (n) => String(n).padStart(2, "0");
++      return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
++    };
++    const cards = {
++      [lanes[0]]: {
++        "欢迎使用 Tasks.md": [
++          "[tag:说明]",
++          "",
++          "每一列是一个文件夹，每张卡片是一个 Markdown 文件。",
++          "",
++          "- 点列名旁的 **+** 新建卡片，按住卡片拖到别的列。",
++          "- 打开卡片，点“添加标签”给它加标签，再用顶部的“按标签筛选”只看这一类。",
++          "- 打开卡片设置到期日，今天到期和过期的卡片会显示在顶部的提醒栏。",
++          "- 列名旁的 ⋮ 菜单里可以设置这一列最多放几张卡片。",
++          "- 顶部的“导出看板”把整个看板导出成一份 Markdown。",
++          "",
++          "这几张示例卡片看完都可以删掉。",
++        ],
++        "试试把我拖到“进行中”": ["[tag:示例]", `[due:${day(3)}]`, "", "按住这张卡片，拖到旁边的列。"],
++      },
++      [lanes[1]]: {
++        "今天要做的事": ["[tag:示例]", `[due:${day(0)}]`, "", "这张卡片今天到期，所以顶部出现了提醒。"],
++      },
++      [lanes[2]]: {
++        "打开看板": ["[tag:示例]", "", "做完的事放在这一列。"],
++      },
++    };
++    const sort = {};
++    for (const lane of lanes) {
++      sort[lane] = Object.keys(cards[lane]);
++      for (const [name, lines] of Object.entries(cards[lane])) {
++        fs.writeFileSync(`${TASKS_DIR}/${lane}/${name}.md`, lines.join("\n") + "\n");
++      }
++    }
++    fs.writeFileSync(`${CONFIG_DIR}/sort.json`, JSON.stringify({ "": sort }));
+   }
+ } catch (error) {
+   console.error("could not create the starter board", error);
+diff --git a/frontend/src/stylesheets/index.css b/frontend/src/stylesheets/index.css
+index d2c1085..cc078e4 100644
+--- a/frontend/src/stylesheets/index.css
++++ b/frontend/src/stylesheets/index.css
+@@ -1204,3 +1204,26 @@ button:focus-visible,
+   filter: none;
+   background: var(--color-background-2);
+ }
++
++/* Dopame OS: lighter lanes; an empty lane shows a dashed drop area. */
++.lane__content {
++  background: color-mix(in srgb, var(--dp-lane, var(--color-accent)) 5%, var(--color-background-2));
++}
++
++.lane__content:empty {
++  border: 2px dashed color-mix(in srgb, var(--dp-lane, var(--color-accent)) 30%, transparent);
++  border-top: 3px solid var(--dp-lane, var(--color-accent));
++  background: color-mix(in srgb, var(--dp-lane, var(--color-accent)) 3%, transparent);
++}
++
++.card::before {
++  content: "";
++  position: absolute;
++  left: 0;
++  top: 12px;
++  bottom: 12px;
++  width: 3px;
++  border-radius: 0 3px 3px 0;
++  background: var(--dp-lane, var(--color-accent));
++  opacity: 0.7;
++}
