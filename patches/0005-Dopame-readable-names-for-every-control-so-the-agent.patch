@@ -1,0 +1,220 @@
+From 92a1b327889a18538ecfe4ec31941871921004cf Mon Sep 17 00:00:00 2001
+From: Emma-yyuan <yyuantim@163.com>
+Date: Thu, 3 Dec 2026 16:13:17 +0800
+Subject: [PATCH 5/5] Dopame: readable names for every control, so the agent
+ can drive the board by role and name
+
+---
+ frontend/src/App.jsx                      |  2 ++
+ frontend/src/components/card-name.jsx     |  3 ++-
+ frontend/src/components/expanded-card.jsx |  2 ++
+ frontend/src/components/header.jsx        | 12 +++++++-----
+ frontend/src/components/lane-name.jsx     |  9 ++++++---
+ frontend/src/components/menu.jsx          |  2 ++
+ frontend/src/components/name-input.jsx    |  5 ++++-
+ 7 files changed, 25 insertions(+), 10 deletions(-)
+
+diff --git a/frontend/src/App.jsx b/frontend/src/App.jsx
+index bee9077..825bc99 100644
+--- a/frontend/src/App.jsx
++++ b/frontend/src/App.jsx
+@@ -1264,6 +1264,7 @@ function App() {
+                 <header class="lane__header">
+                   {laneBeingRenamedName() === lane ? (
+                     <NameInput
++                      label={t()("common.lane")}
+                       value={newLaneName()}
+                       errorMsg={validateName(
+                         newLaneName(),
+@@ -1328,6 +1329,7 @@ function App() {
+                         headerSlot={
+                           cardBeingRenamed()?.name === card.name ? (
+                             <NameInput
++                              label={t()("common.card")}
+                               value={newCardName()}
+                               errorMsg={validateName(
+                                 newCardName(),
+diff --git a/frontend/src/components/card-name.jsx b/frontend/src/components/card-name.jsx
+index 3539e0a..8c5a1a0 100644
+--- a/frontend/src/components/card-name.jsx
++++ b/frontend/src/components/card-name.jsx
+@@ -59,6 +59,7 @@ export function CardName(props) {
+ 				<button
+ 					type="button"
+ 					title={props.t()('cardName.showOptions')}
++					aria-label={`${props.t()('cardName.showOptions')}: ${props.name}`}
+ 					class="small"
+ 					popoverTarget={`${props.name}-card-options`}
+ 					onClick={handleClickCardOptions}
+@@ -70,7 +71,7 @@ export function CardName(props) {
+ 						)
+ 					}
+ 				>
+-					<span innerHTML={IconEllipsisVertical} />
++					<span aria-hidden="true" innerHTML={IconEllipsisVertical} />
+ 				</button>
+ 			</div>
+ 			{showMenu() ? (
+diff --git a/frontend/src/components/expanded-card.jsx b/frontend/src/components/expanded-card.jsx
+index 871763d..b2e3e76 100644
+--- a/frontend/src/components/expanded-card.jsx
++++ b/frontend/src/components/expanded-card.jsx
+@@ -359,6 +359,7 @@ function ExpandedCard(props) {
+                 <h1>
+                   {isCardBeingRenamed() ? (
+                     <NameInput
++                      label={props.t()("common.card")}
+                       value={newCardName()}
+                       errorMsg={props.getNameErrorMsg(newCardName())}
+                       onChange={(value) => handleOnNameInputChange(value)}
+@@ -403,6 +404,7 @@ function ExpandedCard(props) {
+               <div class="dialog__tags">
+                 {isCreatingNewTag() ? (
+                   <NameInput
++                    label={props.t()("expandedCard.addTag")}
+                     value={newTagName()}
+                     errorMsg={newTagNameError()}
+                     onChange={handleTagRenameChange}
+diff --git a/frontend/src/components/header.jsx b/frontend/src/components/header.jsx
+index 012adde..92b11b7 100644
+--- a/frontend/src/components/header.jsx
++++ b/frontend/src/components/header.jsx
+@@ -27,6 +27,7 @@ export function Header(props) {
+       <>
+         <div class="app-header__group-item-label">{props.t()('header.filterByTag')}:</div>
+         <select
++          aria-label={props.t()('header.filterByTag')}
+           onChange={props.onTagChange}
+           value={props.filteredTag || "none"}
+         >
+@@ -43,20 +44,21 @@ export function Header(props) {
+     <header class="app-header">
+       <input
+         placeholder={props.t()('header.searchPlaceholder')}
++        aria-label={props.t()('header.searchPlaceholder')}
+         type="text"
+         onInput={(e) => props.onSearchChange(e.target.value)}
+         class="search-input"
+       />
+       <div class="app-header__group-item">
+         <div class="app-header__group-item-label">{props.t()('header.sortBy')}:</div>
+-        <select onChange={props.onSortChange} value={props.sort}>
++        <select aria-label={props.t()('header.sortBy')} onChange={props.onSortChange} value={props.sort}>
+           <option value="none">{props.t()('header.sort.manually')}</option>
+           <option value="name:asc">{props.t()('header.sort.nameAsc')}</option>
+           <option value="name:desc">{props.t()('header.sort.nameDesc')}</option>
+           <option value="tags:asc">{props.t()('header.sort.tagsAsc')}</option>
+           <option value="tags:desc">{props.t()('header.sort.tagsDesc')}</option>
+-          <option value="due:asc">{props.t()('header.sort.dueAsc')}</option>
+-          <option value="due:desc">{props.t()('header.sort.dueDesc')}</option>
++          <option value="due:asc">{props.t()('header.sort.dueAsc', { date: "↑" })}</option>
++          <option value="due:desc">{props.t()('header.sort.dueDesc', { date: "↓" })}</option>
+           <option value="lastUpdated:desc">{props.t()('header.sort.lastUpdated')}</option>
+           <option value="createdFirst:asc">{props.t()('header.sort.createdFirst')}</option>
+         </select>
+@@ -66,7 +68,7 @@ export function Header(props) {
+       </div>
+       <div class="app-header__group-item">
+         <div class="app-header__group-item-label">{props.t()('header.viewMode')}:</div>
+-        <select onChange={props.onViewModeChange} value={props.viewMode}>
++        <select aria-label={props.t()('header.viewMode')} onChange={props.onViewModeChange} value={props.viewMode}>
+           <option value="extended">{props.t()('header.view.extended')}</option>
+           <option value="regular">{props.t()('header.view.regular')}</option>
+           <option value="compact">{props.t()('header.view.compact')}</option>
+@@ -89,7 +91,7 @@ export function Header(props) {
+       </button>
+       <div class="app-header__group-item">
+         <div class="app-header__group-item-label">{props.t()('header.locale')}:</div>
+-        <select onChange={props.onLocaleChange} value={props.locale}>
++        <select aria-label={props.t()('header.locale')} onChange={props.onLocaleChange} value={props.locale}>
+           <option value="en">English</option>
+           <option value="es">Español</option>
+         </select>
+diff --git a/frontend/src/components/lane-name.jsx b/frontend/src/components/lane-name.jsx
+index 3f65c01..d6e2f89 100644
+--- a/frontend/src/components/lane-name.jsx
++++ b/frontend/src/components/lane-name.jsx
+@@ -1,4 +1,5 @@
+ import { createSignal, createMemo } from "solid-js";
++import { Portal } from "solid-js/web";
+ import { Menu } from "./menu";
+ import { getButtonCoordinates, handleKeyDown } from "../utils";
+ import { IconPlusSm, IconEllipsisVertical } from '@stackoverflow/stacks-icons/icons'
+@@ -61,21 +62,23 @@ export function LaneName(props) {
+ 			>
+ 				<strong class="lane__header-name">{props.name}</strong>
+ 				<div class="tag">
+-					<h5 class="counter">{props.count}</h5>
++					<h5 class="counter" aria-label={`${props.count} ${props.t()('common.card')}`}>{props.count}</h5>
+ 				</div>
+ 			</div>
+ 			<div class="header-buttons">
+ 				<button
+ 					type="button"
+ 					title={props.t()('laneName.createCard')}
++					aria-label={`${props.t()('laneName.createCard')}: ${props.name}`}
+ 					class="small"
+ 					onClick={() => props.onCreateNewCardBtnClick()}
+ 				>
+-					<span innerHTML={IconPlusSm} />
++					<span aria-hidden="true" innerHTML={IconPlusSm} />
+ 				</button>
+ 				<button
+ 					type="button"
+ 					title={props.t()('laneName.showOptions')}
++					aria-label={`${props.t()('laneName.showOptions')}: ${props.name}`}
+ 					class="small"
+ 					popoverTarget={`${props.name}-lane-options`}
+ 					onClick={handleOptionsBtnClick}
+@@ -83,7 +86,7 @@ export function LaneName(props) {
+ 						handleKeyDown(e, () => handleOptionsBtnClick(e, true), handleCancel)
+ 					}
+ 				>
+-					<span innerHTML={IconEllipsisVertical} />
++					<span aria-hidden="true" innerHTML={IconEllipsisVertical} />
+ 				</button>
+ 			</div>
+ 			{showMenu() ? (
+diff --git a/frontend/src/components/menu.jsx b/frontend/src/components/menu.jsx
+index aa1445b..c585f6a 100644
+--- a/frontend/src/components/menu.jsx
++++ b/frontend/src/components/menu.jsx
+@@ -57,6 +57,8 @@ export function Menu(props) {
+ 					menuRef = el;
+ 				}}
+ 				class="popup"
++				role="group"
++				aria-label="Options"
+ 				use:clickOutside={close}
+ 				style={{
+ 					top: `${props.y}px`,
+diff --git a/frontend/src/components/name-input.jsx b/frontend/src/components/name-input.jsx
+index 8d1da50..aeab3f8 100644
+--- a/frontend/src/components/name-input.jsx
++++ b/frontend/src/components/name-input.jsx
+@@ -12,6 +12,7 @@ import { handleKeyDown, clickOutside } from "../utils";
+  * @param {Function} props.onConfirm
+  * @param {HTMLElement} props.datalist
+  * @param {string} props.list
++ * @param {string} props.label - accessible name of the input (Dopame OS: the agent finds inputs by name)
+  * @returns
+  */
+ export function NameInput(props) {
+@@ -41,6 +42,8 @@ export function NameInput(props) {
+ 					inputRef = el;
+ 				}}
+ 				type="text"
++				aria-label={props.label}
++				aria-invalid={props.errorMsg ? "true" : "false"}
+ 				class={`${props.class ||  ''} ${props.errorMsg ? "input-error" : ""}`}
+ 				value={props.value}
+ 				onInput={(e) => props.onChange(e.target.value)}
+@@ -51,7 +54,7 @@ export function NameInput(props) {
+ 				list={props.list || ''}
+ 			/>
+ 			{props.datalist || null}
+-			{props.errorMsg ? <span class="error-msg">{props.errorMsg}</span> : <></>}
++			{props.errorMsg ? <span class="error-msg" role="alert">{props.errorMsg}</span> : <></>}
+ 		</div>
+ 	);
+ }

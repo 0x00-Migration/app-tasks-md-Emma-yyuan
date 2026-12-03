@@ -1,7 +1,7 @@
 From 79de6ee3484d3cbab1b1c2284240c172af17bf9c Mon Sep 17 00:00:00 2001
 From: Emma-yyuan <yyuantim@163.com>
 Date: Thu, 3 Dec 2026 14:56:34 +0800
-Subject: [PATCH 3/4] Dopame: in-page confirmation dialog instead of
+Subject: [PATCH 3/5] Dopame: in-page confirmation dialog instead of
  window.confirm()
 
 ---
