@@ -1,7 +1,7 @@
 From 7ecbb89aa626ab83046a1b74c4deb9a098f99dac Mon Sep 17 00:00:00 2001
 From: Emma-yyuan <yyuantim@163.com>
 Date: Thu, 3 Dec 2026 14:56:34 +0800
-Subject: [PATCH 4/5] Dopame: create the data folders on first start and keep
+Subject: [PATCH 4/6] Dopame: create the data folders on first start and keep
  the backend from crashing on missing folders
 
 ---

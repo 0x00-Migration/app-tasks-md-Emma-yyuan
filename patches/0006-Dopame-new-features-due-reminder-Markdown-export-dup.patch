@@ -1,0 +1,574 @@
+From c50f5a511ec1c755d0fbfb2b873a518e2dd52cb9 Mon Sep 17 00:00:00 2001
+From: Emma-yyuan <yyuantim@163.com>
+Date: Thu, 3 Dec 2026 16:33:42 +0800
+Subject: [PATCH 6/6] Dopame (new features): due reminder, Markdown export,
+ duplicate card, lane card limits
+
+---
+ frontend/src/App.jsx                        |  66 ++++++
+ frontend/src/components/card-name.jsx       |   3 +
+ frontend/src/components/dopame-features.jsx | 241 ++++++++++++++++++++
+ frontend/src/components/header.jsx          |   4 +
+ frontend/src/components/lane-name.jsx       |  13 +-
+ frontend/src/i18n/locales/en.js             |  11 +-
+ frontend/src/i18n/locales/es.js             |  11 +-
+ frontend/src/stylesheets/index.css          |  42 +++-
+ 8 files changed, 384 insertions(+), 7 deletions(-)
+ create mode 100644 frontend/src/components/dopame-features.jsx
+
+diff --git a/frontend/src/App.jsx b/frontend/src/App.jsx
+index 825bc99..c3f47e8 100644
+--- a/frontend/src/App.jsx
++++ b/frontend/src/App.jsx
+@@ -26,6 +26,7 @@ import "./stylesheets/index.css";
+ import { KeyboardNavigationDialog } from "./components/keyboard-navigation-dialog";
+ import { useI18n } from "./i18n";
+ import { askConfirm } from "./components/confirm-dialog";
++import { DueReminder, ExportDialog, boardToMarkdown, askNumber, laneLimits } from "./components/dopame-features";
+ 
+ function App() {
+   const [lanes, setLanes] = createSignal([]);
+@@ -59,6 +60,9 @@ function App() {
+   const [focusedLaneIndex, setFocusedLaneIndex] = createSignal(null);
+   const [hasAutoFocusedFirstCard, setHasAutoFocusedFirstCard] = createSignal(false);
+   const [showHelpDialog, setShowHelpDialog] = createSignal(false);
++  // Dopame OS (new features): the Markdown export and lane card limits.
++  const [exportMarkdown, setExportMarkdown] = createSignal(null);
++  const [limitsVersion, setLimitsVersion] = createSignal(0);
+   const { t, locale, setLocale } = useI18n();
+   const location = useLocation();
+   const navigate = useNavigate();
+@@ -332,6 +336,48 @@ function App() {
+     startRenamingCard(cards()[0]);
+   }
+ 
++  // Dopame OS (new feature): duplicate a card (content, tags, due date) right below it.
++  async function duplicateCard(card) {
++    const names = new Set(cards().map((c) => c.name));
++    const suffix = t()("dopame.copySuffix");
++    let copyName = `${card.name} (${suffix})`;
++    for (let n = 2; names.has(copyName); n++) copyName = `${card.name} (${suffix} ${n})`;
++    await fetch(`${api}/resource${board()}/${encodeURIComponent(card.lane)}/${encodeURIComponent(copyName)}.md`, {
++      method: "POST",
++      headers: { "Content-Type": "application/json" },
++      body: JSON.stringify({ isFile: true, content: card.content || "" }),
++    });
++    const copy = { ...structuredClone(card), name: copyName, createdAt: new Date().toISOString(), lastUpdated: new Date().toISOString() };
++    const newCards = structuredClone(cards());
++    const index = newCards.findIndex((c) => c.name === card.name);
++    newCards.splice(index + 1, 0, copy);
++    setCards(newCards);
++  }
++
++  // Dopame OS (new feature): a card limit per lane.
++  function laneLimit(lane) {
++    limitsVersion();
++    return laneLimits.get(board(), lane);
++  }
++
++  async function setLaneLimit(lane) {
++    const answer = await askNumber(t()("dopame.limitPrompt", { lane }), {
++      value: laneLimit(lane),
++      confirmLabel: t()("dopame.ok"),
++      cancelLabel: t()("common.cancel"),
++      inputLabel: t()("dopame.limitInput"),
++    });
++    if (answer === undefined) return;
++    laneLimits.set(board(), lane, answer);
++    setLimitsVersion(limitsVersion() + 1);
++  }
++
++  // Dopame OS (new feature): the board as Markdown.
++  function openExport() {
++    const laneCards = (lane) => cards().filter((card) => card.lane === lane);
++    setExportMarkdown(boardToMarkdown(title() || "Tasks.md", lanes(), laneCards));
++  }
++
+   function deleteCard(card) {
+     const newCards = structuredClone(cards());
+     fetch(`${api}/resource${board()}/${encodeURIComponent(card.lane)}/${encodeURIComponent(card.name)}.md`, {
+@@ -419,6 +465,9 @@ function App() {
+       lane: card.lane === newLane ? newLaneName() : card.lane,
+     }));
+     setCards(newCards);
++    // Dopame OS (new feature): the lane's card limit follows the new name.
++    laneLimits.rename(board(), laneBeingRenamedName(), newLaneName());
++    setLimitsVersion(limitsVersion() + 1);
+     newLanes[newLaneIndex] = newLaneName();
+     setLanes(newLanes);
+     setNewLaneName(null);
+@@ -1233,7 +1282,21 @@ function App() {
+         t={t}
+         locale={locale()}
+         onLocaleChange={(e) => setLocale(e.target.value)}
++        onExportClick={openExport}
+       />
++      <DueReminder
++        cards={cards()}
++        t={t}
++        onOpen={(card) => navigate(`${basePath()}${board()}/${encodeURIComponent(card.name)}.md`)}
++      />
++      <Show when={exportMarkdown()}>
++        <ExportDialog
++          markdown={exportMarkdown()}
++          fileName={`${(title() || "tasks").replace(/[\\/:*?"<>|]+/g, "-")}.md`}
++          t={t}
++          onClose={() => setExportMarkdown(null)}
++        />
++      </Show>
+       <Show when={selectionMode()}>
+         <BulkOperationsToolbar
+           selectedCount={selectedCards().size}
+@@ -1287,6 +1350,8 @@ function App() {
+                       onCreateNewCardBtnClick={() => createNewCard(lane)}
+                       onDelete={() => deleteLane(lane)}
+                       onDeleteCards={() => handleDeleteCardsByLane(lane)}
++                      limit={laneLimit(lane)}
++                      onSetLimit={() => setLaneLimit(lane)}
+                       t={t}
+                     />
+                   )}
+@@ -1366,6 +1431,7 @@ function App() {
+                               hasContent={!!card.content}
+                               onRenameBtnClick={() => startRenamingCard(card)}
+                               onDelete={() => deleteCard(card)}
++                              onDuplicate={() => duplicateCard(card)}
+                               onClick={() =>
+                                 navigate(
+                                   `${basePath()}${board()}/${encodeURIComponent(card.name)}.md`
+diff --git a/frontend/src/components/card-name.jsx b/frontend/src/components/card-name.jsx
+index 8c5a1a0..1180cb0 100644
+--- a/frontend/src/components/card-name.jsx
++++ b/frontend/src/components/card-name.jsx
+@@ -11,6 +11,7 @@ import { IconEllipsisVertical } from '@stackoverflow/stacks-icons/icons'
+  * @param {boolean} props.hasContent
+  * @param {Function} props.onRenameBtnClick
+  * @param {Function} props.onDelete
++ * @param {Function} props.onDuplicate - Dopame OS (new feature): copy the card
+  * @param {Function} props.t
+  */
+ export function CardName(props) {
+@@ -29,6 +30,8 @@ export function CardName(props) {
+ 
+ 	const menuOptions = createMemo(() => [
+ 		{ label: props.t()('cardName.rename'), onClick: startRenamingCard },
++		// Dopame OS (new feature): duplicate a card with its content and tags.
++		{ label: props.t()('cardName.duplicate'), onClick: () => { setShowMenu(false); props.onDuplicate?.(); } },
+ 		{
+ 			label: props.t()('cardName.delete'),
+ 			onClick: props.onDelete,
+diff --git a/frontend/src/components/dopame-features.jsx b/frontend/src/components/dopame-features.jsx
+new file mode 100644
+index 0000000..b276be5
+--- /dev/null
++++ b/frontend/src/components/dopame-features.jsx
+@@ -0,0 +1,241 @@
++// Dopame OS: features this version adds to Tasks.md.
++//
++//  - DueReminder: a bar under the header with the cards that are overdue or due
++//    today; each name opens its card.
++//  - ExportDialog: the whole board as one Markdown document, to copy or download.
++//  - askNumber: an in-page number dialog (prompt() is always null on Dopame OS),
++//    used to set a lane's card limit.
++//  - laneLimits: card limits per lane ("work in progress" limits), kept in
++//    localStorage, so they survive restarts.
++import { createMemo, createSignal, For, Show, onMount } from "solid-js";
++
++function todayString() {
++	const now = new Date();
++	const month = String(now.getMonth() + 1).padStart(2, "0");
++	const day = String(now.getDate()).padStart(2, "0");
++	return `${now.getFullYear()}-${month}-${day}`;
++}
++
++/**
++ * @param {Object} props
++ * @param {Object[]} props.cards - cards with name, lane and dueDate (YYYY-MM-DD)
++ * @param {Function} props.onOpen - called with a card
++ * @param {Function} props.t
++ */
++export function DueReminder(props) {
++	const groups = createMemo(() => {
++		const today = todayString();
++		const withDue = props.cards.filter((card) => /^\d{4}-\d{2}-\d{2}$/.test(card.dueDate || ""));
++		return {
++			overdue: withDue.filter((card) => card.dueDate < today),
++			today: withDue.filter((card) => card.dueDate === today),
++		};
++	});
++	return (
++		<Show when={groups().overdue.length || groups().today.length}>
++			<section class="due-reminder" role="region" aria-label={props.t()("dopame.dueReminder")}>
++				<Show when={groups().overdue.length}>
++					<span class="due-reminder__label due-reminder__label--overdue">
++						{props.t()("dopame.overdue", { count: groups().overdue.length })}
++					</span>
++					<For each={groups().overdue}>
++						{(card) => (
++							<button type="button" class="due-reminder__card" onClick={() => props.onOpen(card)}>
++								{card.name} ({card.lane}, {card.dueDate})
++							</button>
++						)}
++					</For>
++				</Show>
++				<Show when={groups().today.length}>
++					<span class="due-reminder__label">
++						{props.t()("dopame.dueToday", { count: groups().today.length })}
++					</span>
++					<For each={groups().today}>
++						{(card) => (
++							<button type="button" class="due-reminder__card" onClick={() => props.onOpen(card)}>
++								{card.name} ({card.lane})
++							</button>
++						)}
++					</For>
++				</Show>
++			</section>
++		</Show>
++	);
++}
++
++/** The board as Markdown: a heading per lane, a heading and the content per card. */
++export function boardToMarkdown(title, lanes, cardsOfLane) {
++	const lines = [`# ${title || "Tasks.md"}`, ""];
++	for (const lane of lanes) {
++		const laneCards = cardsOfLane(lane);
++		lines.push(`## ${lane} (${laneCards.length})`, "");
++		for (const card of laneCards) {
++			lines.push(`### ${card.name}`, "");
++			const content = (card.content || "").trim();
++			if (content) lines.push(content, "");
++		}
++	}
++	return lines.join("\n").trimEnd() + "\n";
++}
++
++/**
++ * @param {Object} props
++ * @param {string} props.markdown
++ * @param {string} props.fileName
++ * @param {Function} props.onClose
++ * @param {Function} props.t
++ */
++export function ExportDialog(props) {
++	let dialogRef;
++	let textRef;
++	const [status, setStatus] = createSignal("");
++
++	onMount(() => {
++		if (typeof dialogRef.showModal === "function") dialogRef.showModal();
++		else dialogRef.setAttribute("open", "");
++		textRef.focus();
++		textRef.select();
++	});
++
++	async function copy() {
++		try {
++			await navigator.clipboard.writeText(props.markdown);
++			setStatus(props.t()("dopame.copied"));
++		} catch {
++			textRef.focus();
++			textRef.select();
++			const ok = document.execCommand && document.execCommand("copy");
++			setStatus(ok ? props.t()("dopame.copied") : props.t()("dopame.copyFailed"));
++		}
++	}
++
++	function download() {
++		const blob = new Blob([props.markdown], { type: "text/markdown;charset=utf-8" });
++		const link = document.createElement("a");
++		link.href = URL.createObjectURL(blob);
++		link.download = props.fileName;
++		document.body.append(link);
++		link.click();
++		link.remove();
++		setTimeout(() => URL.revokeObjectURL(link.href), 1000);
++		setStatus(props.t()("dopame.downloaded", { file: props.fileName }));
++	}
++
++	return (
++		<dialog
++			ref={dialogRef}
++			class="export-dialog"
++			aria-label={props.t()("dopame.exportBoard")}
++			onCancel={(event) => {
++				event.preventDefault();
++				props.onClose();
++			}}
++		>
++			<h2 class="export-dialog__title">{props.t()("dopame.exportBoard")}</h2>
++			<textarea
++				ref={textRef}
++				class="export-dialog__text"
++				readOnly
++				aria-label={props.t()("dopame.exportText")}
++				value={props.markdown}
++			/>
++			<p class="export-dialog__status" role="status">{status()}</p>
++			<div class="export-dialog__actions">
++				<button type="button" onClick={copy}>{props.t()("dopame.copy")}</button>
++				<button type="button" onClick={download}>{props.t()("dopame.download")}</button>
++				<button type="button" onClick={props.onClose}>{props.t()("common.close")}</button>
++			</div>
++		</dialog>
++	);
++}
++
++/**
++ * Asks for a whole number in the page. Resolves to the number, to null when the
++ * field is left empty (no limit), or to undefined when cancelled.
++ */
++export function askNumber(message, { value = "", confirmLabel = "OK", cancelLabel = "Cancel", inputLabel = message } = {}) {
++	return new Promise((resolve) => {
++		const dialog = document.createElement("dialog");
++		dialog.className = "confirm-dialog";
++		dialog.setAttribute("aria-label", message);
++		const text = document.createElement("p");
++		text.className = "confirm-dialog__message";
++		text.textContent = message;
++		const input = document.createElement("input");
++		input.type = "number";
++		input.min = "1";
++		input.step = "1";
++		input.value = value === null || value === undefined ? "" : String(value);
++		input.setAttribute("aria-label", inputLabel);
++		const actions = document.createElement("div");
++		actions.className = "confirm-dialog__actions";
++		const cancel = document.createElement("button");
++		cancel.type = "button";
++		cancel.textContent = cancelLabel;
++		const ok = document.createElement("button");
++		ok.type = "button";
++		ok.className = "confirm-dialog__confirm";
++		ok.textContent = confirmLabel;
++		actions.append(cancel, ok);
++		dialog.append(text, input, actions);
++		document.body.append(dialog);
++
++		let settled = false;
++		function finish(answer) {
++			if (settled) return;
++			settled = true;
++			if (dialog.open) dialog.close();
++			dialog.remove();
++			resolve(answer);
++		}
++		function submit() {
++			const raw = input.value.trim();
++			if (!raw) return finish(null);
++			const n = Math.floor(Number(raw));
++			finish(Number.isFinite(n) && n > 0 ? n : null);
++		}
++		cancel.addEventListener("click", () => finish(undefined));
++		ok.addEventListener("click", submit);
++		input.addEventListener("keydown", (event) => {
++			if (event.key === "Enter") submit();
++		});
++		dialog.addEventListener("cancel", (event) => {
++			event.preventDefault();
++			finish(undefined);
++		});
++		if (typeof dialog.showModal === "function") dialog.showModal();
++		else dialog.setAttribute("open", "");
++		input.focus();
++	});
++}
++
++const LIMITS_KEY = "tasks.laneLimits";
++
++function readLimits() {
++	try {
++		const value = JSON.parse(localStorage.getItem(LIMITS_KEY));
++		return value && typeof value === "object" ? value : {};
++	} catch {
++		return {};
++	}
++}
++
++export const laneLimits = {
++	get(board, lane) {
++		const limit = readLimits()[board || "/"]?.[lane];
++		return Number.isFinite(limit) && limit > 0 ? limit : null;
++	},
++	set(board, lane, limit) {
++		const all = readLimits();
++		const key = board || "/";
++		all[key] = { ...(all[key] || {}) };
++		if (limit) all[key][lane] = limit;
++		else delete all[key][lane];
++		localStorage.setItem(LIMITS_KEY, JSON.stringify(all));
++	},
++	rename(board, oldLane, newLane) {
++		const limit = laneLimits.get(board, oldLane);
++		laneLimits.set(board, oldLane, null);
++		if (limit) laneLimits.set(board, newLane, limit);
++	},
++};
+diff --git a/frontend/src/components/header.jsx b/frontend/src/components/header.jsx
+index 92b11b7..fff640a 100644
+--- a/frontend/src/components/header.jsx
++++ b/frontend/src/components/header.jsx
+@@ -17,6 +17,7 @@ import { createEffect, createMemo, createSignal, onMount, For } from "solid-js";
+  * @param {Function} props.t
+  * @param {string} props.locale
+  * @param {Function} props.onLocaleChange
++ * @param {Function} props.onExportClick - Dopame OS (new feature): export the board as Markdown
+  */
+ export function Header(props) {
+   const filterSelect = createMemo(() => {
+@@ -89,6 +90,9 @@ export function Header(props) {
+       >
+         {props.selectionMode ? props.t()('header.exitSelection') : props.t()('header.selectCards')}
+       </button>
++      <button type="button" onClick={() => props.onExportClick?.()}>
++        {props.t()('dopame.exportBoard')}
++      </button>
+       <div class="app-header__group-item">
+         <div class="app-header__group-item-label">{props.t()('header.locale')}:</div>
+         <select aria-label={props.t()('header.locale')} onChange={props.onLocaleChange} value={props.locale}>
+diff --git a/frontend/src/components/lane-name.jsx b/frontend/src/components/lane-name.jsx
+index d6e2f89..510c1b0 100644
+--- a/frontend/src/components/lane-name.jsx
++++ b/frontend/src/components/lane-name.jsx
+@@ -14,6 +14,8 @@ import { IconPlusSm, IconEllipsisVertical } from '@stackoverflow/stacks-icons/ic
+  * @param {Function} props.onDelete
+  * @param {Function} props.onDragStart
+  * @param {Function} props.onCreateNewCardBtnClick
++ * @param {number|null} props.limit - Dopame OS (new feature): the lane's card limit
++ * @param {Function} props.onSetLimit - Dopame OS (new feature): ask for a new limit
+  * @param {Function} props.t
+  */
+ export function LaneName(props) {
+@@ -40,6 +42,8 @@ export function LaneName(props) {
+ 
+ 	const menuOptions = createMemo(() => [
+ 		{ label: props.t()('laneName.rename'), onClick: startRenamingLane },
++		// Dopame OS (new feature): a card limit for the lane.
++		{ label: props.t()('laneName.setLimit'), onClick: () => { setShowMenu(false); props.onSetLimit?.(); } },
+ 		{
+ 			label: props.t()('laneName.deleteCard'),
+ 			onClick: props.onDeleteCards,
+@@ -61,8 +65,13 @@ export function LaneName(props) {
+ 				onDragStart={props.onDragStart}
+ 			>
+ 				<strong class="lane__header-name">{props.name}</strong>
+-				<div class="tag">
+-					<h5 class="counter" aria-label={`${props.count} ${props.t()('common.card')}`}>{props.count}</h5>
++				<div class={props.limit && props.count > props.limit ? "tag tag--over-limit" : "tag"}>
++					<h5
++						class="counter"
++						aria-label={`${props.count} ${props.t()('common.card')}${props.limit ? ` / ${props.limit}` : ''}${props.limit && props.count > props.limit ? `, ${props.t()('dopame.overLimit', { limit: props.limit })}` : ''}`}
++					>
++						{props.limit ? `${props.count} / ${props.limit}` : props.count}
++					</h5>
+ 				</div>
+ 			</div>
+ 			<div class="header-buttons">
+diff --git a/frontend/src/i18n/locales/en.js b/frontend/src/i18n/locales/en.js
+index 76f1286..0f8b234 100644
+--- a/frontend/src/i18n/locales/en.js
++++ b/frontend/src/i18n/locales/en.js
+@@ -11,8 +11,8 @@ export default {
+ 		newLane: "New lane", selectCards: "Select cards", exitSelection: "Exit selection", locale: "Language",
+ 	},
+ 	card: { due: "Due {{date}}" },
+-	cardName: { rename: "Rename", delete: "Delete", showOptions: "Show options" },
+-	laneName: { rename: "Rename", deleteCard: "Delete card", deleteLane: "Delete lane", createCard: "Create card", showOptions: "Show options" },
++	cardName: { rename: "Rename", duplicate: "Duplicate", delete: "Delete", showOptions: "Show options" },
++	laneName: { rename: "Rename", setLimit: "Set card limit", deleteCard: "Delete card", deleteLane: "Delete lane", createCard: "Create card", showOptions: "Show options" },
+ 	expandedCard: {
+ 		addTag: "Add tag", changeColor: "Change color", deleteTag: "Delete tag", dueDate: "Due date",
+ 		minimize: "Minimize", expand: "Expand", colorOption: "Color {{n}}", rename: "Click to rename",
+@@ -28,5 +28,12 @@ export default {
+ 		mustHaveName: "Name is required", hiddenByDot: "Hidden by dot", duplicateName: "Duplicate name",
+ 		forbiddenChars: "Forbidden characters", noMdExtension: "No .md extension", prohibitedName: "Prohibited name",
+ 	},
++	dopame: {
++		dueReminder: "Due dates", overdue: "Overdue ({{count}}):", dueToday: "Due today ({{count}}):",
++		exportBoard: "Export board", exportText: "Board as Markdown", copy: "Copy", download: "Download .md",
++		copied: "Copied to the clipboard.", copyFailed: "Could not copy; select the text and copy it.", downloaded: "Saved as {{file}}.",
++		limitPrompt: "Card limit for lane {{lane}} (leave empty for no limit)", limitInput: "Card limit", ok: "OK",
++		overLimit: "over the limit of {{limit}}", copySuffix: "copy",
++	},
+ 	keyboard: { title: "Keyboard Shortcuts", sections: { navigation: "Navigation", cardActions: "Card actions", general: "General" }, shortcuts: {} },
+ }
+diff --git a/frontend/src/i18n/locales/es.js b/frontend/src/i18n/locales/es.js
+index c7670bf..7b6fdc3 100644
+--- a/frontend/src/i18n/locales/es.js
++++ b/frontend/src/i18n/locales/es.js
+@@ -11,8 +11,8 @@ export default {
+ 		newLane: "Nueva columna", selectCards: "Seleccionar tarjetas", exitSelection: "Salir de selección", locale: "Idioma",
+ 	},
+ 	card: { due: "Vencimiento {{date}}" },
+-	cardName: { rename: "Renombrar", delete: "Eliminar", showOptions: "Mostrar opciones" },
+-	laneName: { rename: "Renombrar", deleteCard: "Eliminar tarjeta", deleteLane: "Eliminar columna", createCard: "Crear tarjeta", showOptions: "Mostrar opciones" },
++	cardName: { rename: "Renombrar", duplicate: "Duplicar", delete: "Eliminar", showOptions: "Mostrar opciones" },
++	laneName: { rename: "Renombrar", setLimit: "Límite de tarjetas", deleteCard: "Eliminar tarjeta", deleteLane: "Eliminar columna", createCard: "Crear tarjeta", showOptions: "Mostrar opciones" },
+ 	expandedCard: {
+ 		addTag: "Agregar etiqueta", changeColor: "Cambiar color", deleteTag: "Eliminar etiqueta", dueDate: "Fecha de vencimiento",
+ 		minimize: "Minimizar", expand: "Expandir", colorOption: "Color {{n}}", rename: "Clic para renombrar",
+@@ -29,5 +29,12 @@ export default {
+ 		mustHaveName: "El nombre es obligatorio", hiddenByDot: "Oculto por punto", duplicateName: "Nombre duplicado",
+ 		forbiddenChars: "Caracteres prohibidos", noMdExtension: "Sin extensión .md", prohibitedName: "Nombre prohibido",
+ 	},
++	dopame: {
++		dueReminder: "Fechas límite", overdue: "Vencidas ({{count}}):", dueToday: "Vencen hoy ({{count}}):",
++		exportBoard: "Exportar tablero", exportText: "Tablero en Markdown", copy: "Copiar", download: "Descargar .md",
++		copied: "Copiado al portapapeles.", copyFailed: "No se pudo copiar; selecciona el texto y cópialo.", downloaded: "Guardado como {{file}}.",
++		limitPrompt: "Límite de tarjetas de la columna {{lane}} (vacío para sin límite)", limitInput: "Límite de tarjetas", ok: "Aceptar",
++		overLimit: "supera el límite de {{limit}}", copySuffix: "copia",
++	},
+ 	keyboard: { title: "Atajos de teclado", sections: { navigation: "Navegación", cardActions: "Acciones de tarjeta", general: "General" }, shortcuts: {} },
+ }
+diff --git a/frontend/src/stylesheets/index.css b/frontend/src/stylesheets/index.css
+index 251d6c3..0cdc859 100644
+--- a/frontend/src/stylesheets/index.css
++++ b/frontend/src/stylesheets/index.css
+@@ -938,4 +938,44 @@ a > * {
+ .confirm-dialog__message { margin: 0 0 16px; }
+ .confirm-dialog__actions { display: flex; justify-content: flex-end; gap: 8px; }
+ .confirm-dialog__actions button { padding: 6px 14px; border-radius: 6px; cursor: pointer; }
+-.confirm-dialog__confirm { font-weight: 600; }
+\ No newline at end of file
++.confirm-dialog__confirm { font-weight: 600; }
++/* Dopame OS (new features): due reminder, export dialog, lane card limits. */
++.due-reminder {
++  display: flex;
++  flex-wrap: wrap;
++  align-items: center;
++  gap: 6px;
++  margin: 4px 16px 8px;
++  padding: 8px 12px;
++  border-radius: 8px;
++  background: var(--color-background-2);
++  color: var(--color-foreground);
++}
++.due-reminder__label { font-weight: 600; margin-left: 6px; }
++.due-reminder__label--overdue { color: var(--color-alt-1, #c01c28); }
++.due-reminder__card { padding: 2px 8px; border-radius: 6px; cursor: pointer; }
++.export-dialog {
++  width: min(720px, 90vw);
++  border: 1px solid var(--color-background-4);
++  border-radius: 8px;
++  padding: 16px 20px;
++  background: var(--color-background-1);
++  color: var(--color-foreground);
++}
++.export-dialog::backdrop { background: rgba(0, 0, 0, 0.4); }
++.export-dialog__title { margin: 0 0 10px; font-size: 1.1em; }
++.export-dialog__text { width: 100%; height: 50vh; box-sizing: border-box; font-family: monospace; }
++.export-dialog__status { min-height: 1.2em; margin: 6px 0; }
++.export-dialog__actions { display: flex; justify-content: flex-end; gap: 8px; }
++.tag--over-limit { background: var(--color-alt-1, #c01c28); color: #fff; }
++.confirm-dialog input[type="number"] { width: 100%; box-sizing: border-box; margin: 0 0 14px; padding: 4px 6px; }/* The board's own `dialog` rule makes every dialog fill the window; these are small. */
++dialog.confirm-dialog, dialog.export-dialog {
++  height: fit-content;
++  max-height: 90vh;
++  padding: 16px 20px;
++  border: 1px solid var(--color-background-4);
++  background: var(--color-background-1);
++  color: var(--color-foreground);
++}
++dialog.confirm-dialog { width: min(420px, 90vw); }
++dialog.export-dialog { width: min(720px, 90vw); }
+\ No newline at end of file
