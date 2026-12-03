@@ -29,10 +29,17 @@ jobs:
         run: |
           curl -fsSL https://dl.0x00.community/agentcomputer/acdev/install.sh | sh -s -- --version "$ACDEV_VERSION" --no-modify-path
           echo "$HOME/.acdev/bin" >> "$GITHUB_PATH"
-      - run: acdev --version
+      - name: acdev version
+        run: |
+          ls -la "$HOME/.acdev" "$HOME/.acdev/bin" || true
+          "$HOME/.acdev/bin/acdev" --version 2>&1 || { echo "::error::acdev --version exited with $?"; exit 1; }
       - run: bun install --frozen-lockfile
       - run: acdev check --platform linux
       - run: acdev build
+      - name: List the package
+        run: |
+          find .acde -type f | sort
+          cat .acde/package.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: package-${{ github.sha }}
