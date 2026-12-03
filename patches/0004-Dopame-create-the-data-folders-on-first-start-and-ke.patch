@@ -1,0 +1,52 @@
+From 7ecbb89aa626ab83046a1b74c4deb9a098f99dac Mon Sep 17 00:00:00 2001
+From: Emma-yyuan <yyuantim@163.com>
+Date: Thu, 3 Dec 2026 14:56:34 +0800
+Subject: [PATCH 4/4] Dopame: create the data folders on first start and keep
+ the backend from crashing on missing folders
+
+---
+ backend/server.js | 16 ++++++++++++----
+ 1 file changed, 12 insertions(+), 4 deletions(-)
+
+diff --git a/backend/server.js b/backend/server.js
+index f768278..a17af3a 100644
+--- a/backend/server.js
++++ b/backend/server.js
+@@ -69,9 +69,12 @@ async function getResource(ctx) {
+   ).catch(err => {
+     console.log(err.code)
+     if (err.code === 'ENOENT') {
+-      fs.promises.mkdir(`${TASKS_DIR}/${decodeURIComponent(path)}`)
+-      return [];
++      // Dopame OS: create nested boards too, and never leave the promise unhandled.
++      return fs.promises
++        .mkdir(`${TASKS_DIR}/${decodeURIComponent(path)}`, { recursive: true })
++        .then(() => [], () => []);
+     }
++    return [];
+   })
+   const lanes = resources
+     .filter((dir) => dir.isDirectory() && !dir.name.startsWith("."))
+@@ -332,7 +335,8 @@ if (localImagesCleanupInterval) {
+   const intervalInMs = localImagesCleanupInterval * 60000;
+   try {
+     if (intervalInMs > 0) {
+-      setInterval(removeUnusedImages, intervalInMs);
++      // Dopame OS: a failed cleanup must not end the backend with an unhandled rejection.
++      setInterval(() => removeUnusedImages().catch((error) => console.error(error)), intervalInMs);
+     }
+   } catch (error) {
+     console.error(error);
+@@ -340,7 +344,11 @@ if (localImagesCleanupInterval) {
+ }
+ 
+ console.log('API starting at ' + PORT)
+-fs.promises.mkdir(CONFIG_DIR, { recursive: true });
++// Dopame OS: on the first start the app data folder is empty; create every
++// folder the routes write to before the first request (the upstream Docker
++// entrypoint did this in a shell script).
++fs.mkdirSync(TASKS_DIR, { recursive: true });
++fs.mkdirSync(`${CONFIG_DIR}/images`, { recursive: true });
+ if (PUID && PGID) {
+   fs.promises.chown(CONFIG_DIR, PUID, PGID);
+ }

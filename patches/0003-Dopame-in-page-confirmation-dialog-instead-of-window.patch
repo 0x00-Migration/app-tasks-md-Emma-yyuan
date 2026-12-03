@@ -1,0 +1,164 @@
+From 79de6ee3484d3cbab1b1c2284240c172af17bf9c Mon Sep 17 00:00:00 2001
+From: Emma-yyuan <yyuantim@163.com>
+Date: Thu, 3 Dec 2026 14:56:34 +0800
+Subject: [PATCH 3/4] Dopame: in-page confirmation dialog instead of
+ window.confirm()
+
+---
+ frontend/src/App.jsx                          | 10 +++-
+ .../components/bulk-operations-toolbar.jsx    |  9 ++-
+ frontend/src/components/confirm-dialog.js     | 60 +++++++++++++++++++
+ frontend/src/stylesheets/index.css            | 15 +++++
+ 4 files changed, 89 insertions(+), 5 deletions(-)
+ create mode 100644 frontend/src/components/confirm-dialog.js
+
+diff --git a/frontend/src/App.jsx b/frontend/src/App.jsx
+index a49a80f..bee9077 100644
+--- a/frontend/src/App.jsx
++++ b/frontend/src/App.jsx
+@@ -25,6 +25,7 @@ import { addTagToContent, removeTagFromContent, setDueDateInContent, getTagsFrom
+ import "./stylesheets/index.css";
+ import { KeyboardNavigationDialog } from "./components/keyboard-navigation-dialog";
+ import { useI18n } from "./i18n";
++import { askConfirm } from "./components/confirm-dialog";
+ 
+ function App() {
+   const [lanes, setLanes] = createSignal([]);
+@@ -1161,7 +1162,12 @@ function App() {
+         e.preventDefault();
+         if (focusedCardId()) {
+           const card = cards().find(c => c.name === focusedCardId());
+-          if (card && confirm(`Delete card "${card.name}"?`)) {
++          // Dopame OS: window.confirm() is always false there; ask in the page.
++          if (card) askConfirm(`Delete card "${card.name}"?`, {
++            confirmLabel: t()("cardName.delete"),
++            cancelLabel: t()("common.cancel"),
++          }).then((confirmed) => {
++            if (!confirmed) return;
+             // Find cards in the same lane for next focus
+             const currentLaneCards = getCardsFromLane(card.lane);
+             const currentIndexInLane = currentLaneCards.findIndex(c => c.name === focusedCardId());
+@@ -1182,7 +1188,7 @@ function App() {
+                 setFocusedCardId(null);
+               }
+             }, 50);
+-          }
++          });
+         }
+         break;
+ 
+diff --git a/frontend/src/components/bulk-operations-toolbar.jsx b/frontend/src/components/bulk-operations-toolbar.jsx
+index 4ae8582..f085199 100644
+--- a/frontend/src/components/bulk-operations-toolbar.jsx
++++ b/frontend/src/components/bulk-operations-toolbar.jsx
+@@ -1,4 +1,5 @@
+ import { createSignal, Show, For, onMount, onCleanup, createEffect } from "solid-js";
++import { askConfirm } from "./confirm-dialog";
+ 
+ /**
+  * @param {Object} props
+@@ -107,9 +108,11 @@ export function BulkOperationsToolbar(props) {
+     }
+   }
+ 
+-  function handleDelete() {
+-    const confirmed = window.confirm(
+-      props.t()(props.selectedCount !== 1 ? 'bulk.deleteConfirm_plural' : 'bulk.deleteConfirm')
++  async function handleDelete() {
++    // Dopame OS: window.confirm() is always false there; ask in the page.
++    const confirmed = await askConfirm(
++      props.t()(props.selectedCount !== 1 ? 'bulk.deleteConfirm_plural' : 'bulk.deleteConfirm'),
++      { confirmLabel: props.t()('bulk.delete'), cancelLabel: props.t()('common.cancel') }
+     );
+     if (confirmed) {
+       props.onDelete();
+diff --git a/frontend/src/components/confirm-dialog.js b/frontend/src/components/confirm-dialog.js
+new file mode 100644
+index 0000000..80aa672
+--- /dev/null
++++ b/frontend/src/components/confirm-dialog.js
+@@ -0,0 +1,60 @@
++// Dopame OS: window.confirm() always returns false in the page runtime, so
++// confirmations are asked with an in-page modal dialog instead.
++//
++// askConfirm(message, { confirmLabel, cancelLabel }) resolves to true when the
++// user confirms and to false when they cancel, press Escape or close it.
++export function askConfirm(message, { confirmLabel = "Confirm", cancelLabel = "Cancel" } = {}) {
++	return new Promise((resolve) => {
++		const dialog = document.createElement("dialog");
++		dialog.className = "confirm-dialog";
++		dialog.setAttribute("role", "alertdialog");
++		dialog.setAttribute("aria-modal", "true");
++
++		const text = document.createElement("p");
++		text.className = "confirm-dialog__message";
++		text.id = `confirm-dialog-${Date.now()}`;
++		text.textContent = message;
++		dialog.setAttribute("aria-labelledby", text.id);
++
++		const actions = document.createElement("div");
++		actions.className = "confirm-dialog__actions";
++
++		const cancel = document.createElement("button");
++		cancel.type = "button";
++		cancel.className = "confirm-dialog__cancel";
++		cancel.textContent = cancelLabel;
++
++		const confirm = document.createElement("button");
++		confirm.type = "button";
++		confirm.className = "confirm-dialog__confirm";
++		confirm.textContent = confirmLabel;
++
++		actions.append(cancel, confirm);
++		dialog.append(text, actions);
++		document.body.append(dialog);
++
++		let settled = false;
++		function finish(answer) {
++			if (settled) return;
++			settled = true;
++			if (dialog.open) dialog.close();
++			dialog.remove();
++			resolve(answer);
++		}
++
++		cancel.addEventListener("click", () => finish(false));
++		confirm.addEventListener("click", () => finish(true));
++		dialog.addEventListener("cancel", (event) => {
++			event.preventDefault();
++			finish(false);
++		});
++		dialog.addEventListener("close", () => finish(false));
++
++		if (typeof dialog.showModal === "function") {
++			dialog.showModal();
++		} else {
++			dialog.setAttribute("open", "");
++		}
++		confirm.focus();
++	});
++}
+diff --git a/frontend/src/stylesheets/index.css b/frontend/src/stylesheets/index.css
+index 9f38128..251d6c3 100644
+--- a/frontend/src/stylesheets/index.css
++++ b/frontend/src/stylesheets/index.css
+@@ -924,3 +924,18 @@ a > * {
+   color: white !important;
+   border-color: var(--color-accent) !important;
+ }
++
++/* Dopame OS: in-page confirmation dialog (replaces window.confirm) */
++.confirm-dialog {
++  border: 1px solid var(--color-background-4);
++  border-radius: 8px;
++  padding: 20px 24px;
++  max-width: 420px;
++  background: var(--color-background-1);
++  color: var(--color-foreground);
++}
++.confirm-dialog::backdrop { background: rgba(0, 0, 0, 0.4); }
++.confirm-dialog__message { margin: 0 0 16px; }
++.confirm-dialog__actions { display: flex; justify-content: flex-end; gap: 8px; }
++.confirm-dialog__actions button { padding: 6px 14px; border-radius: 6px; cursor: pointer; }
++.confirm-dialog__confirm { font-weight: 600; }
+\ No newline at end of file

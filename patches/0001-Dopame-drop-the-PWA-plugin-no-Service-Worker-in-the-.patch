@@ -1,0 +1,76 @@
+From a9206558d03f2f4ca436ac1e36cf418929815ed9 Mon Sep 17 00:00:00 2001
+From: Emma-yyuan <yyuantim@163.com>
+Date: Thu, 3 Dec 2026 14:56:33 +0800
+Subject: [PATCH 1/4] Dopame: drop the PWA plugin (no Service Worker in the
+ page runtime)
+
+---
+ frontend/vite.config.js | 53 +++--------------------------------------
+ 1 file changed, 3 insertions(+), 50 deletions(-)
+
+diff --git a/frontend/vite.config.js b/frontend/vite.config.js
+index 8ce0d25..60d4e8c 100644
+--- a/frontend/vite.config.js
++++ b/frontend/vite.config.js
+@@ -1,58 +1,11 @@
+ import { defineConfig } from "vite";
+ import solidPlugin from "vite-plugin-solid";
+-import { VitePWA } from 'vite-plugin-pwa';
+ import generalAssets from "./plugins/general-assets";
+ 
++// Dopame OS: the page runtime has no Service Worker, so the PWA plugin
++// (vite-plugin-pwa) is left out. The app is installed as a Dopame app instead.
+ export default defineConfig({
+-  plugins: [
+-    solidPlugin(),
+-    generalAssets(),
+-    VitePWA({
+-      registerType: "autoUpdate",
+-      workbox: {
+-        clientsClaim: true,
+-        skipWaiting: true,
+-      },
+-      devOptions: {
+-        enabled: true,
+-      },
+-      base: "",
+-      manifest: {
+-        name: "Tasks.md",
+-        short_name: "Tasks.md",
+-        description:
+-          "A self-hosted file based task management board that supports Markdown syntax",
+-        theme_color: "#1c1c1c",
+-        background_color: "#1c1c1c",
+-        icons: [
+-          {
+-            src: "favicon/favicon-16x16.png",
+-            sizes: "16x16",
+-            type: "image/png",
+-            purpose: "any maskable",
+-          },
+-          {
+-            src: "favicon/favicon-32x32.png",
+-            sizes: "32x32",
+-            type: "image/png",
+-            purpose: "any maskable",
+-          },
+-          {
+-            src: "favicon/android-chrome-192x192.png",
+-            sizes: ["144x144", "192x192"],
+-            type: "image/png",
+-            purpose: "any maskable",
+-          },
+-          {
+-            src: "favicon/android-chrome-512x512.png",
+-            sizes: "512x512",
+-            type: "image/png",
+-            purpose: "any maskable",
+-          },
+-        ],
+-      },
+-    }),
+-  ],
++  plugins: [solidPlugin(), generalAssets()],
+   base: "",
+   server: {
+     port: Number(process.env.VITE_PORT),
