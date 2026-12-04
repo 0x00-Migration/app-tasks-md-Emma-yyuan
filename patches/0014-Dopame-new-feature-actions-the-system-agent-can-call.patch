@@ -1,0 +1,196 @@
+From: Emma-yyuan <yyuantim@163.com>
+Subject: [PATCH] Dopame (new feature): actions the system agent can call (list_board, create_lane, create_card, move_card, export_board)
+
+---
+diff --git a/frontend/src/dopame-actions.js b/frontend/src/dopame-actions.js
+new file mode 100644
+index 0000000..08006de
+--- /dev/null
++++ b/frontend/src/dopame-actions.js
+@@ -0,0 +1,141 @@
++// Dopame OS (new feature): actions the system agent can call (declared in
++// acde.config.jsonc under "actions"). They use the same /_api the page uses, so a
++// card made by the agent is a Markdown file like any other.
++//
++// acde:actions exists only in the Dopame runtime; the import is built at run time
++// so Vite leaves it alone, and in a plain browser nothing is registered.
++
++const API = "/_api";
++const FORBIDDEN = /[<>:"/\\|?*#]/;
++
++function fail(code, message) {
++	return { error: { code, message } };
++}
++
++function cleanName(value, what) {
++	const name = String(value ?? "").trim();
++	if (!name) throw Object.assign(new Error(`${what} is required`), { code: "invalid_args" });
++	if (FORBIDDEN.test(name) || name.startsWith(".")) {
++		throw Object.assign(new Error(`${what} "${name}" has a character a file name cannot have`), { code: "invalid_args" });
++	}
++	return name;
++}
++
++const path = (...parts) => parts.map(encodeURIComponent).join("/");
++
++async function board() {
++	const res = await fetch(`${API}/resource/`);
++	if (!res.ok) throw new Error(`reading the board failed (${res.status})`);
++	return res.json();
++}
++
++function describeCard(file) {
++	const tags = [...file.content.matchAll(/\[tag:([^\]]+)\]/g)].map((m) => m[1]);
++	const due = /\[due:(\d{4}-\d{2}-\d{2})\]/.exec(file.content)?.[1] ?? null;
++	return { name: file.name, tags, due };
++}
++
++async function laneNames() {
++	return (await board()).map((lane) => lane.name);
++}
++
++// The board on screen reads the files once; show what the agent changed.
++function refreshSoon() {
++	setTimeout(() => location.reload(), 300);
++}
++
++const handlers = {
++	async list_board() {
++		const lanes = await board();
++		return {
++			ok: true,
++			output: { lanes: lanes.map((lane) => ({ name: lane.name, cards: lane.files.map(describeCard) })) },
++		};
++	},
++
++	async create_lane(args) {
++		const name = cleanName(args.name, "name");
++		if ((await laneNames()).includes(name)) return fail("exists", `lane "${name}" already exists`);
++		const res = await fetch(`${API}/resource/${path(name)}`, { method: "POST" });
++		if (!res.ok) return fail("failed", `creating the lane failed (${res.status})`);
++		refreshSoon();
++		return { ok: true, output: { lane: name } };
++	},
++
++	async create_card(args) {
++		const lane = cleanName(args.lane, "lane");
++		const name = cleanName(args.name, "name");
++		const lanes = await board();
++		const target = lanes.find((l) => l.name === lane);
++		if (!target) return fail("not_found", `no lane "${lane}"; lanes: ${lanes.map((l) => l.name).join(", ")}`);
++		if (target.files.some((f) => f.name === name)) return fail("exists", `lane "${lane}" already has a card "${name}"`);
++		const lines = [];
++		for (const tag of args.tags ?? []) lines.push(`[tag:${cleanName(tag, "tag")}]`);
++		if (args.due) {
++			if (!/^\d{4}-\d{2}-\d{2}$/.test(args.due)) return fail("invalid_args", "due must look like 2026-12-31");
++			lines.push(`[due:${args.due}]`);
++		}
++		if (args.content) lines.push("", String(args.content));
++		const res = await fetch(`${API}/resource/${path(lane, `${name}.md`)}`, {
++			method: "POST",
++			headers: { "Content-Type": "application/json" },
++			body: JSON.stringify({ isFile: true, content: lines.join("\n") }),
++		});
++		if (!res.ok) return fail("failed", `creating the card failed (${res.status})`);
++		refreshSoon();
++		return { ok: true, output: { lane, card: name } };
++	},
++
++	async move_card(args) {
++		const name = cleanName(args.name, "name");
++		const to = cleanName(args.to, "to");
++		const lanes = await board();
++		const from = args.from
++			? lanes.find((l) => l.name === args.from)
++			: lanes.find((l) => l.files.some((f) => f.name === name));
++		if (!from || !from.files.some((f) => f.name === name)) return fail("not_found", `no card "${name}"`);
++		const target = lanes.find((l) => l.name === to);
++		if (!target) return fail("not_found", `no lane "${to}"`);
++		if (target.files.some((f) => f.name === name)) return fail("exists", `lane "${to}" already has a card "${name}"`);
++		const res = await fetch(`${API}/resource/${path(from.name, `${name}.md`)}`, {
++			method: "PATCH",
++			headers: { "Content-Type": "application/json" },
++			body: JSON.stringify({ newPath: `${to}/${name}.md` }),
++		});
++		if (!res.ok) return fail("failed", `moving the card failed (${res.status})`);
++		refreshSoon();
++		return { ok: true, output: { card: name, from: from.name, to } };
++	},
++
++	async export_board() {
++		const lanes = await board();
++		const out = ["# Tasks.md", ""];
++		for (const lane of lanes) {
++			out.push(`## ${lane.name} (${lane.files.length})`, "");
++			for (const file of lane.files) out.push(`### ${file.name}`, "", file.content.trim(), "");
++		}
++		return { ok: true, output: { markdown: out.join("\n") } };
++	},
++};
++
++export function registerDopameActions() {
++	const load = new Function('return import("acde:actions")');
++	load().then(
++		(module) => {
++			const actions = module.actions || module.default;
++			if (!actions || typeof actions.handle !== "function") return;
++			for (const [name, run] of Object.entries(handlers)) {
++				actions.handle(name, async (args) => {
++					try {
++						return await run(args ?? {});
++					} catch (error) {
++						return fail(error.code || "failed", error.message || String(error));
++					}
++				});
++			}
++		},
++		() => {
++			/* not on Dopame */
++		},
++	);
++}
+diff --git a/frontend/src/index.jsx b/frontend/src/index.jsx
+index 7b9dad0..c366966 100644
+--- a/frontend/src/index.jsx
++++ b/frontend/src/index.jsx
+@@ -1,18 +1,22 @@
+-/* @refresh reload */
+-import { render } from "solid-js/web";
+-
+-import App from "./App";
+-// Dopame OS: the app window has no address bar and serves the page from a fixed
+-// file (index.html), so boards and cards are addressed in the URL hash.
+-import { HashRouter as Router } from "@solidjs/router";
+-import { I18nProvider } from "./i18n";
+-
+-const root = document.getElementById("root");
+-
+-if (import.meta.env.DEV && !(root instanceof HTMLElement)) {
+-	throw new Error(
+-		"Root element not found. Did you forget to add it to your index.html? Or maybe the id attribute got mispelled?",
+-	);
+-}
+-
+-render(() => <I18nProvider><Router root={App}></Router></I18nProvider>, root);
++/* @refresh reload */
++import { render } from "solid-js/web";
++
++import App from "./App";
++// Dopame OS: the app window has no address bar and serves the page from a fixed
++// file (index.html), so boards and cards are addressed in the URL hash.
++import { HashRouter as Router } from "@solidjs/router";
++import { I18nProvider } from "./i18n";
++// Dopame OS (new feature): actions the system agent can call.
++import { registerDopameActions } from "./dopame-actions";
++
++registerDopameActions();
++
++const root = document.getElementById("root");
++
++if (import.meta.env.DEV && !(root instanceof HTMLElement)) {
++	throw new Error(
++		"Root element not found. Did you forget to add it to your index.html? Or maybe the id attribute got mispelled?",
++	);
++}
++
++render(() => <I18nProvider><Router root={App}></Router></I18nProvider>, root);

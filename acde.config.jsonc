@@ -11,6 +11,61 @@
   "entry": "index.html",
   "size": [1280, 800],
   "capabilities": {},
+  // Operations the system agent can ask of the app; the page answers them (patch 0014).
+  "actions": [
+    {
+      "name": "list_board",
+      "description": "List the lanes of the board and the cards in each lane, with their tags and due dates.",
+      "inputSchema": { "type": "object", "properties": {}, "additionalProperties": false },
+      "annotations": { "readOnly": true }
+    },
+    {
+      "name": "create_lane",
+      "description": "Create a new lane (a column of the board).",
+      "inputSchema": {
+        "type": "object",
+        "properties": { "name": { "type": "string", "description": "Name of the new lane" } },
+        "required": ["name"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "create_card",
+      "description": "Create a card in a lane, optionally with tags, a due date and Markdown content.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "lane": { "type": "string", "description": "Name of an existing lane" },
+          "name": { "type": "string", "description": "Name of the card" },
+          "content": { "type": "string", "description": "Markdown text of the card" },
+          "tags": { "type": "array", "items": { "type": "string" }, "description": "Tags of the card" },
+          "due": { "type": "string", "description": "Due date as YYYY-MM-DD" }
+        },
+        "required": ["lane", "name"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "move_card",
+      "description": "Move a card to another lane.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "name": { "type": "string", "description": "Name of the card" },
+          "to": { "type": "string", "description": "Lane to move it to" },
+          "from": { "type": "string", "description": "Lane it is in now (optional; found by name if left out)" }
+        },
+        "required": ["name", "to"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "export_board",
+      "description": "Export the whole board as one Markdown document.",
+      "inputSchema": { "type": "object", "properties": {}, "additionalProperties": false },
+      "annotations": { "readOnly": true }
+    }
+  ],
   "optional": [],
   "services": [],
   "requests": [],

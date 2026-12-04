@@ -67,3 +67,35 @@ test('export board shows the whole board as Markdown', async ({ app }) => {
   await expect(app!.getByRole('button', { name: zh ? '下载 .md' : 'Download .md' })).toHaveCount(1)
   await expect(app!.getByRole('textbox', { name: zh ? '看板内容（Markdown）' : 'Board as Markdown' })).toHaveValue(/# Tasks\.md/)
 })
+
+// The actions the system agent calls (acdev action / acde.action), on a new board.
+test('the agent lists the board, creates a card in a new lane and moves it', async ({ app, acde }) => {
+  const zh = await isChinese(app)
+  const todo = zh ? '待办' : 'To do'
+  const listed: any = await acde.action('tasks-md', 'list_board', {})
+  expect(listed.output.lanes.map((l: any) => l.name)).toContain(todo)
+
+  expect((await acde.action('tasks-md', 'create_lane', { name: 'Agent' }) as any).ok).toBe(true)
+  await expect(app!.getByRole('button', { name: CREATE })).toHaveCount(4)
+
+  const made: any = await acde.action('tasks-md', 'create_card', {
+    lane: todo, name: 'Call the school', tags: ['agent'], due: '2026-12-31', content: 'Ask about Friday.',
+  })
+  expect(made.ok).toBe(true)
+  await expect(app!.getByRole('button', { name: /^(更多操作|Show options): Call the school$/ })).toHaveCount(1)
+
+  expect((await acde.action('tasks-md', 'move_card', { name: 'Call the school', to: 'Agent' }) as any).ok).toBe(true)
+  const after: any = await acde.action('tasks-md', 'list_board', {})
+  const agent = after.output.lanes.find((l: any) => l.name === 'Agent')
+  expect(agent.cards).toEqual([{ name: 'Call the school', tags: ['agent'], due: '2026-12-31' }])
+
+  const exported: any = await acde.action('tasks-md', 'export_board', {})
+  expect(exported.output.markdown).toContain('### Call the school')
+})
+
+test('the agent gets a clear error for a lane that does not exist', async ({ app, acde }) => {
+  await isChinese(app)
+  const answer: any = await acde.action('tasks-md', 'create_card', { lane: 'Nope', name: 'x' }).catch((e: any) => ({ error: { message: String(e?.message ?? e) } }))
+  expect(answer.error.code).toBe('not_found')
+  expect(answer.error.message).toContain('no lane "Nope"')
+})
