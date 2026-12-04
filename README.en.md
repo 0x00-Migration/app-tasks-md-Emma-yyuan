@@ -52,6 +52,7 @@ acdev build
 | `0014` | New feature: 5 actions the system agent can call | See "System agent" |
 | `0015` | New feature: undo a delete for a few seconds; menu confirm buttons follow the interface language | A wrong delete can be taken back; the original confirm buttons were always English |
 | `0016` | New feature: switch between a **New** and a **Classic** look in the header | People who prefer the original look can have it back |
+| `0017` | Lane names stay on one line; each row of a card keeps its own height | On Dopame OS a lane name was sometimes squeezed to one character wide, and a card's title row to 0 px high, so it disappeared |
 
 One more small change happens at build time (in `scripts/build.mjs`, the original code is untouched): `@koa/multer` loads `multer` at run time through `fix-esm`, which the bundler cannot follow, so the build replaces it with a plain `require('multer')`. Same behaviour.
 

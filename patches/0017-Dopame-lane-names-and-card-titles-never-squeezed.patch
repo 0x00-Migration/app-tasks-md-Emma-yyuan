@@ -1,0 +1,22 @@
+From: Emma-yyuan <yyuantim@163.com>
+Subject: [PATCH] Dopame: lane names and card titles are never squeezed out of sight
+
+---
+diff --git a/frontend/src/stylesheets/index.css b/frontend/src/stylesheets/index.css
+index 8fb1183..65500e7 100644
+--- a/frontend/src/stylesheets/index.css
++++ b/frontend/src/stylesheets/index.css
+@@ -1258,3 +1258,13 @@ html:not([data-look="classic"]) .card::before {
+ 
+ /* Dopame OS: room in the header for the look switch, in both looks. */
+ .app-header .search-input { max-width: 136px; }
++
++/* Dopame OS: after a re-layout (a menu opening, a card deleted) the runtime could
++   shrink a lane name to one character wide; the second line was then cut off and the
++   name looked like "待" instead of "待办". Keep the name on one line; a very long name
++   ends in an ellipsis. */
++.lane__header-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex-shrink: 0; max-width: 100%; }
++/* The same squeeze hid a card's title on Dopame OS: the title row (overflow: hidden)
++   shrank to 0 px high inside the card. The rows of a card keep their own size. */
++.card > * { flex-shrink: 0; }
++.card__toolbar > :first-child { flex: 1 1 auto; min-width: 4em; }
