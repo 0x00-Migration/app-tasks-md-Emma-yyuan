@@ -51,6 +51,7 @@ acdev build
 | `0009`-`0013` | A new board starts with 3 lanes and a few sample cards (one explains how to use it), written in the interface language | The original opens empty, and a new user does not know where to start |
 | `0014` | New feature: 5 actions the system agent can call | See "System agent" |
 | `0015` | New feature: undo a delete for a few seconds; menu confirm buttons follow the interface language | A wrong delete can be taken back; the original confirm buttons were always English |
+| `0016` | New feature: switch between a **New** and a **Classic** look in the header | People who prefer the original look can have it back |
 
 One more small change happens at build time (in `scripts/build.mjs`, the original code is untouched): `@koa/multer` loads `multer` at run time through `fix-esm`, which the bundler cannot follow, so the build replaces it with a plain `require('multer')`. Same behaviour.
 
@@ -88,12 +89,14 @@ One more small change happens at build time (in `scripts/build.mjs`, the origina
    - Note: lane and card names are your own folder and file names, so they do not change with the language. The sample board is written once, in the language of the first start.
 6. **Undo delete**: after deleting cards (one card, all cards of a lane, or a bulk delete), a bar at the bottom says "Deleted "name"" with **Undo**. Within 8 seconds, **Undo** brings the cards back with their content, tags and due dates, in the same lane and place.
    - Verify: delete a card → the bar appears; click **Undo** → the card is back; close and reopen the app → it is still there.
+7. **New / Classic look**: the select left of **Language** switches between **New** (the default, this version's design) and **Classic** (the original Adwaita colours and style). The choice is kept on this device; every feature works the same in both.
+   - Verify: pick **Classic** → the board takes the original grey look; close and reopen → still Classic; pick **New** → back.
 
 ## System agent
 
 ### Operable
 
-The header search box, sort, tag filter, view and language all have names; each lane has "Create card: lane" and "Show options: lane", each card "Show options: card"; the rename and tag inputs have names; menu items (Rename, Delete lane, Set card limit, Duplicate) are buttons; delete confirmation is an in-page dialog (Confirm / Cancel); the undo bar is a status region with an "Undo delete" button.
+The header search box, sort, tag filter, view and language all have names; each lane has "Create card: lane" and "Show options: lane", each card "Show options: card"; the rename and tag inputs have names; the look select is named 'Look'; menu items (Rename, Delete lane, Set card limit, Duplicate) are buttons; delete confirmation is an in-page dialog (Confirm / Cancel); the undo bar is a status region with an "Undo delete" button.
 
 ### Callable (actions)
 
@@ -122,7 +125,7 @@ A missing lane or card returns an error with the reason (e.g. `not_found`: `no l
 - No PWA (offline install, auto update).
 - URLs look like `index.html#/card.md` instead of `/card.md`.
 - The original can be served under a sub path with `BASE_PATH`; the Dopame version always lives at the app's own origin and does not use it.
-- Custom theme: the original reads `stylesheets/custom.css` from its config folder; the Dopame version uses its bundled new theme (light/dark, following the system).
+- Custom theme: the original reads `stylesheets/custom.css` from its config folder; the Dopame version bundles two looks (New and Classic), switched in the header.
 
 ## Known issues
 
@@ -140,7 +143,7 @@ acdev test      # end-to-end tests in the real acde runtime
 
 ## End-to-end tests
 
-The tests in `e2e/` run in the real runtime. Each test starts with an empty data folder, so the first start is covered too. Run twice in a row on Windows with acdev 1.2.3, all 9 pass:
+The tests in `e2e/` run in the real runtime. Each test starts with an empty data folder, so the first start is covered too. Run twice in a row on Windows with acdev 1.2.3, all 10 pass:
 
 | Test | Checks |
 |---|---|
@@ -151,6 +154,7 @@ The tests in `e2e/` run in the real runtime. Each test starts with an empty data
 | Language switch | button text follows |
 | Export board | the whole board as Markdown |
 | Undo delete | after Undo the card and its tags are back, and stay after a reload |
+| Look switch | Classic stays after a reload, and New comes back |
 | Agent actions | list_board, create_lane, create_card, move_card, export_board |
 | Agent error | a missing lane returns a clear error |
 

@@ -88,6 +88,19 @@ test('a deleted card comes back with Undo, with its content, and stays after a r
   expect(lane.cards.find((c: any) => c.name === 'Pay the rent').tags).toEqual(['home'])
 })
 
+test('the look switches between the new one and the original, and is kept', async ({ app }) => {
+  await isChinese(app)
+  const look = app!.getByRole('combobox', { name: /^(外观|Look)$/ })
+  await expect(look).toHaveValue(/^(新版|New)$/)
+  await look.selectOption('classic')
+  await app!.reload()
+  await expect(app!.getByRole('combobox', { name: /^(外观|Look)$/ })).toHaveValue(/^(原版|Classic)$/)
+  await expect(app!.getByRole('button', { name: CREATE })).toHaveCount(3)
+  await app!.getByRole('combobox', { name: /^(外观|Look)$/ }).selectOption('new')
+  await app!.reload()
+  await expect(app!.getByRole('combobox', { name: /^(外观|Look)$/ })).toHaveValue(/^(新版|New)$/)
+})
+
 // The actions the system agent calls (acdev action / acde.action), on a new board.
 test('the agent lists the board, creates a card in a new lane and moves it', async ({ app, acde }) => {
   const zh = await isChinese(app)

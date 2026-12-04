@@ -1,5 +1,5 @@
 /* Dopame OS: the default colour theme of this app (light and dark follow the system). */
-:root {
+:root:not([data-look="classic"]) {
   --color-accent: #6b93ff;
   --color-foreground: #e8ecf7;
   --color-background-1: #111726;
@@ -22,7 +22,7 @@
 }
 
 @media (prefers-color-scheme: light) {
-  :root {
+  :root:not([data-look="classic"]) {
     --color-accent: #3b6cf6;
     --color-foreground: #1f2a44;
     --color-background-1: #eef2f8;

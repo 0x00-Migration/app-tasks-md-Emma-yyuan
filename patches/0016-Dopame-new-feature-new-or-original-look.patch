@@ -1,0 +1,458 @@
+From: Emma-yyuan <yyuantim@163.com>
+Subject: [PATCH] Dopame (new feature): switch between the new look and the original one
+
+---
+diff --git a/frontend/public/stylesheets/color-themes/dopame.css b/frontend/public/stylesheets/color-themes/dopame.css
+index 88f670f..b8f8731 100644
+--- a/frontend/public/stylesheets/color-themes/dopame.css
++++ b/frontend/public/stylesheets/color-themes/dopame.css
+@@ -1,5 +1,5 @@
+ /* Dopame OS: the default colour theme of this app (light and dark follow the system). */
+-:root {
++:root:not([data-look="classic"]) {
+   --color-accent: #6b93ff;
+   --color-foreground: #e8ecf7;
+   --color-background-1: #111726;
+@@ -22,7 +22,7 @@
+ }
+ 
+ @media (prefers-color-scheme: light) {
+-  :root {
++  :root:not([data-look="classic"]) {
+     --color-accent: #3b6cf6;
+     --color-foreground: #1f2a44;
+     --color-background-1: #eef2f8;
+diff --git a/frontend/public/stylesheets/custom.css b/frontend/public/stylesheets/custom.css
+index 1dd7070..dd1acf2 100644
+--- a/frontend/public/stylesheets/custom.css
++++ b/frontend/public/stylesheets/custom.css
+@@ -1,2 +1,4 @@
+-/* Dopame OS: a calmer default theme; the upstream themes stay next to it. */
++/* Dopame OS: two looks. The new look (dopame.css) is the default; the classic look
++   is the upstream adwaita theme, used when <html data-look="classic">. */
++@import url(./color-themes/adwaita.css);
+ @import url(./color-themes/dopame.css);
+diff --git a/frontend/src/components/dopame-features.jsx b/frontend/src/components/dopame-features.jsx
+index 9a97e9a..7ead692 100644
+--- a/frontend/src/components/dopame-features.jsx
++++ b/frontend/src/components/dopame-features.jsx
+@@ -267,3 +267,28 @@ export function UndoToast(props) {
+ 		</div>
+ 	);
+ }
++
++// Dopame OS (new feature): two looks. "new" is this version's design (the default),
++// "classic" is the original Tasks.md look. The choice is kept in localStorage and
++// set on <html data-look>, which the stylesheets read.
++const LOOK_KEY = "dopame.look";
++
++export const look = {
++	get() {
++		try {
++			return localStorage.getItem(LOOK_KEY) === "classic" ? "classic" : "new";
++		} catch {
++			return "new";
++		}
++	},
++	apply(value) {
++		document.documentElement.dataset.look = value === "classic" ? "classic" : "new";
++	},
++	set(value) {
++		const next = value === "classic" ? "classic" : "new";
++		try {
++			localStorage.setItem(LOOK_KEY, next);
++		} catch {}
++		look.apply(next);
++	},
++};
+diff --git a/frontend/src/components/header.jsx b/frontend/src/components/header.jsx
+index 3f66b60..523a838 100644
+--- a/frontend/src/components/header.jsx
++++ b/frontend/src/components/header.jsx
+@@ -1,4 +1,5 @@
+ import { createEffect, createMemo, createSignal, onMount, For } from "solid-js";
++import { look } from "./dopame-features";
+ 
+ /**
+  *
+@@ -20,6 +21,7 @@ import { createEffect, createMemo, createSignal, onMount, For } from "solid-js";
+  * @param {Function} props.onExportClick - Dopame OS (new feature): export the board as Markdown
+  */
+ export function Header(props) {
++  const [currentLook, setCurrentLook] = createSignal(look.get());
+   const filterSelect = createMemo(() => {
+     if (!props.tagOptions.length) {
+       return null;
+@@ -93,6 +95,13 @@ export function Header(props) {
+       <button type="button" onClick={() => props.onExportClick?.()}>
+         {props.t()('dopame.exportBoard')}
+       </button>
++      {/* Dopame OS (new feature): switch between the new look and the original one. */}
++      <div class="app-header__group-item">
++        <select aria-label={props.t()('dopame.look')} value={currentLook()} onChange={(e) => { look.set(e.target.value); setCurrentLook(e.target.value); }}>
++          <option value="new">{props.t()('dopame.lookNew')}</option>
++          <option value="classic">{props.t()('dopame.lookClassic')}</option>
++        </select>
++      </div>
+       <div class="app-header__group-item">
+         <div class="app-header__group-item-label">{props.t()('header.locale')}:</div>
+         <select aria-label={props.t()('header.locale')} onChange={props.onLocaleChange} value={props.locale}>
+diff --git a/frontend/src/i18n/locales/en.js b/frontend/src/i18n/locales/en.js
+index 576db16..61a5eeb 100644
+--- a/frontend/src/i18n/locales/en.js
++++ b/frontend/src/i18n/locales/en.js
+@@ -35,6 +35,7 @@ export default {
+ 		limitPrompt: "Card limit for lane {{lane}} (leave empty for no limit)", limitInput: "Card limit", ok: "OK",
+ 		overLimit: "over the limit of {{limit}}", copySuffix: "copy",
+ 		deletedOne: "Deleted \"{{name}}\"", deletedMany: "Deleted {{count}} cards", undo: "Undo", undoLabel: "Undo delete",
++		look: "Look", lookNew: "New", lookClassic: "Classic",
+ 	},
+ 	keyboard: { title: "Keyboard Shortcuts", sections: { navigation: "Navigation", cardActions: "Card actions", general: "General" }, shortcuts: {} },
+ }
+diff --git a/frontend/src/i18n/locales/es.js b/frontend/src/i18n/locales/es.js
+index 6e8c80f..f8f3d99 100644
+--- a/frontend/src/i18n/locales/es.js
++++ b/frontend/src/i18n/locales/es.js
+@@ -36,6 +36,7 @@ export default {
+ 		limitPrompt: "Límite de tarjetas de la columna {{lane}} (vacío para sin límite)", limitInput: "Límite de tarjetas", ok: "Aceptar",
+ 		overLimit: "supera el límite de {{limit}}", copySuffix: "copia",
+ 		deletedOne: "Se eliminó \"{{name}}\"", deletedMany: "Se eliminaron {{count}} tarjetas", undo: "Deshacer", undoLabel: "Deshacer eliminación",
++		look: "Aspecto", lookNew: "Nuevo", lookClassic: "Clásico",
+ 	},
+ 	keyboard: { title: "Atajos de teclado", sections: { navigation: "Navegación", cardActions: "Acciones de tarjeta", general: "General" }, shortcuts: {} },
+ }
+diff --git a/frontend/src/i18n/locales/zh.js b/frontend/src/i18n/locales/zh.js
+index 15e9aa4..9212a13 100644
+--- a/frontend/src/i18n/locales/zh.js
++++ b/frontend/src/i18n/locales/zh.js
+@@ -36,6 +36,7 @@ export default {
+ 		limitPrompt: "{{lane}} 最多放几张卡片（留空表示不限）", limitInput: "卡片上限", ok: "确定",
+ 		overLimit: "超过上限 {{limit}}", copySuffix: "副本",
+ 		deletedOne: "已删除「{{name}}」", deletedMany: "已删除 {{count}} 张卡片", undo: "撤销", undoLabel: "撤销删除",
++		look: "外观", lookNew: "新版", lookClassic: "原版",
+ 	},
+ 	keyboard: { title: "快捷键", sections: { navigation: "移动", cardActions: "卡片操作", general: "通用" }, shortcuts: {} },
+ }
+diff --git a/frontend/src/index.jsx b/frontend/src/index.jsx
+index 97df1b2..ac9c4c6 100644
+--- a/frontend/src/index.jsx
++++ b/frontend/src/index.jsx
+@@ -8,8 +8,11 @@ import { HashRouter as Router } from "@solidjs/router";
+ import { I18nProvider } from "./i18n";
+ // Dopame OS (new feature): actions the system agent can call.
+ import { registerDopameActions } from "./dopame-actions";
++import { look } from "./components/dopame-features";
+ 
+ registerDopameActions();
++// Dopame OS (new feature): apply the saved look before the first paint.
++look.apply(look.get());
+ 
+ const root = document.getElementById("root");
+ 
+diff --git a/frontend/src/stylesheets/index.css b/frontend/src/stylesheets/index.css
+index 6f44088..8fb1183 100644
+--- a/frontend/src/stylesheets/index.css
++++ b/frontend/src/stylesheets/index.css
+@@ -967,7 +967,7 @@ a > * {
+ .export-dialog__text { width: 100%; height: 50vh; box-sizing: border-box; font-family: monospace; }
+ .export-dialog__status { min-height: 1.2em; margin: 6px 0; }
+ .export-dialog__actions { display: flex; justify-content: flex-end; gap: 8px; }
+-.tag--over-limit { background: var(--color-alt-1, #c01c28); color: #fff; }
++.tag--over-limit, :root .lane__header .tag.tag--over-limit { background: var(--color-alt-1, #c01c28); color: #fff; }
+ .confirm-dialog input[type="number"] { width: 100%; box-sizing: border-box; margin: 0 0 14px; padding: 4px 6px; }/* The board's own `dialog` rule makes every dialog fill the window; these are small. */
+ dialog.confirm-dialog, dialog.export-dialog {
+   height: fit-content;
+@@ -982,15 +982,15 @@ dialog.export-dialog { width: min(720px, 90vw); }
+ 
+ /* Dopame OS: a cleaner look. Colours come from the theme in
+    public/stylesheets/color-themes/dopame.css; every control keeps its place. */
+-html,
+-body,
+-input,
+-button,
+-select {
++html:not([data-look="classic"]),
++html:not([data-look="classic"]) body,
++html:not([data-look="classic"]) input,
++html:not([data-look="classic"]) button,
++html:not([data-look="classic"]) select {
+   font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", -apple-system, system-ui, sans-serif;
+ }
+ 
+-.app-header {
++html:not([data-look="classic"]) .app-header {
+   gap: 10px 14px;
+   padding: 12px 24px;
+   background: var(--dp-header, var(--color-background-2));
+@@ -999,67 +999,67 @@ select {
+   backdrop-filter: blur(8px);
+ }
+ 
+-.app-header__group-item-label {
++html:not([data-look="classic"]) .app-header__group-item-label {
+   color: var(--dp-muted, inherit);
+   font-size: 0.85rem;
+ }
+ 
+-input,
+-select {
++html:not([data-look="classic"]) input,
++html:not([data-look="classic"]) select {
+   background: var(--color-background-1);
+   border: 1px solid var(--color-background-4);
+   border-radius: 8px;
+   transition: border-color 0.15s, box-shadow 0.15s;
+ }
+ 
+-input:focus,
+-select:focus {
++html:not([data-look="classic"]) input:focus,
++html:not([data-look="classic"]) select:focus {
+   outline: none;
+   border-color: var(--color-accent);
+   box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent) 22%, transparent);
+ }
+ 
+-.search-input {
++html:not([data-look="classic"]) .search-input {
+   padding-left: 34px;
+   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%238a97b2' stroke-width='2.4' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E");
+   background-repeat: no-repeat;
+   background-position: 11px center;
+ }
+ 
+-button {
++html:not([data-look="classic"]) button {
+   border-radius: 8px;
+   background: var(--color-background-4);
+   font-weight: 500;
+ }
+ 
+-.app-header > button {
++html:not([data-look="classic"]) .app-header > button {
+   background: transparent;
+   border: 1px solid var(--color-background-4);
+ }
+ 
+-.app-header > button:hover {
++html:not([data-look="classic"]) .app-header > button:hover {
+   filter: none;
+   border-color: var(--color-accent);
+   color: var(--color-accent);
+ }
+ 
+-button:focus-visible,
+-.card:focus-visible {
++html:not([data-look="classic"]) button:focus-visible,
++html:not([data-look="classic"]) .card:focus-visible {
+   outline: 3px solid color-mix(in srgb, var(--color-accent) 45%, transparent);
+   outline-offset: 2px;
+ }
+ 
+-.lanes {
++html:not([data-look="classic"]) .lanes {
+   gap: 20px;
+   padding: 22px 24px;
+ }
+ 
+-.lane__header {
++html:not([data-look="classic"]) .lane__header {
+   margin-bottom: 10px;
+   padding: 0 4px;
+ }
+ 
+-.lane__header-name {
++html:not([data-look="classic"]) .lane__header-name {
+   font-size: 1rem;
+   font-weight: 700;
+   display: flex;
+@@ -1067,7 +1067,7 @@ button:focus-visible,
+   gap: 8px;
+ }
+ 
+-.lane__header-name::before {
++html:not([data-look="classic"]) .lane__header-name::before {
+   content: "";
+   flex-shrink: 0;
+   width: 10px;
+@@ -1076,24 +1076,24 @@ button:focus-visible,
+   background: var(--dp-lane, var(--color-accent));
+ }
+ 
+-.lane { --dp-lane: #3b6cf6; }
+-.lane:nth-child(4n + 2) { --dp-lane: #f29b38; }
+-.lane:nth-child(4n + 3) { --dp-lane: #2fb871; }
+-.lane:nth-child(4n + 4) { --dp-lane: #a46bf0; }
++html:not([data-look="classic"]) .lane { --dp-lane: #3b6cf6; }
++html:not([data-look="classic"]) .lane:nth-child(4n + 2) { --dp-lane: #f29b38; }
++html:not([data-look="classic"]) .lane:nth-child(4n + 3) { --dp-lane: #2fb871; }
++html:not([data-look="classic"]) .lane:nth-child(4n + 4) { --dp-lane: #a46bf0; }
+ 
+-.lane__header .tag {
++html:not([data-look="classic"]) .lane__header .tag {
+   padding: 2px 8px;
+   border-radius: 999px;
+   background: var(--color-background-4);
+ }
+ 
+-.lane__header .tag h5,
+-.lane__header .counter {
++html:not([data-look="classic"]) .lane__header .tag h5,
++html:not([data-look="classic"]) .lane__header .counter {
+   color: var(--dp-muted, inherit);
+   font-weight: 600;
+ }
+ 
+-.lane__content {
++html:not([data-look="classic"]) .lane__content {
+   background: var(--color-background-2);
+   border-radius: 14px;
+   border-top: 3px solid var(--dp-lane, var(--color-accent));
+@@ -1101,7 +1101,7 @@ button:focus-visible,
+   gap: 10px;
+ }
+ 
+-.card {
++html:not([data-look="classic"]) .card {
+   background: var(--dp-card, var(--color-background-3));
+   border: 1px solid transparent;
+   border-radius: 10px;
+@@ -1110,7 +1110,7 @@ button:focus-visible,
+   transition: translate 0.25s, box-shadow 0.15s, border-color 0.15s, transform 0.15s;
+ }
+ 
+-.card:hover {
++html:not([data-look="classic"]) .card:hover {
+   background: var(--dp-card-hover, var(--dp-card));
+   box-shadow: var(--dp-shadow-hover);
+   border-color: color-mix(in srgb, var(--dp-lane, var(--color-accent)) 35%, transparent);
+@@ -1118,44 +1118,44 @@ button:focus-visible,
+ }
+ 
+ @media (prefers-reduced-motion: reduce) {
+-  .card,
+-  .card:hover {
++  html:not([data-look="classic"]) .card,
++  html:not([data-look="classic"]) .card:hover {
+     transition: none;
+     transform: none;
+   }
+ }
+ 
+-.card__name {
++html:not([data-look="classic"]) .card__name {
+   font-size: 0.95rem;
+   font-weight: 600;
+   line-height: 1.35rem;
+ }
+ 
+-.card__toolbar .header-buttons {
++html:not([data-look="classic"]) .card__toolbar .header-buttons {
+   opacity: 0.45;
+   transition: opacity 0.15s;
+ }
+ 
+-.card:hover .card__toolbar .header-buttons,
+-.card:focus-within .card__toolbar .header-buttons {
++html:not([data-look="classic"]) .card:hover .card__toolbar .header-buttons,
++html:not([data-look="classic"]) .card:focus-within .card__toolbar .header-buttons {
+   opacity: 1;
+ }
+ 
+-.card__tags {
++html:not([data-look="classic"]) .card__tags {
+   gap: 6px;
+ }
+ 
+-.tag {
++html:not([data-look="classic"]) .tag {
+   padding: 3px 9px;
+   border-radius: 999px;
+ }
+ 
+-.tag h5 {
++html:not([data-look="classic"]) .tag h5 {
+   font-size: 0.75rem;
+   font-weight: 600;
+ }
+ 
+-.card__due-date:not(:empty) {
++html:not([data-look="classic"]) .card__due-date:not(:empty) {
+   margin-top: 10px;
+   padding: 3px 9px 3px 24px;
+   border-radius: 999px;
+@@ -1167,17 +1167,17 @@ button:focus-visible,
+     no-repeat 9px center;
+ }
+ 
+-.card__due-date--past-time:not(:empty) {
++html:not([data-look="classic"]) .card__due-date--past-time:not(:empty) {
+   color: #d23a4a;
+   background-color: color-mix(in srgb, #d23a4a 12%, transparent);
+ }
+ 
+-.card__due-date--in-time:not(:empty) {
++html:not([data-look="classic"]) .card__due-date--in-time:not(:empty) {
+   color: #1f9d5c;
+   background-color: color-mix(in srgb, #1f9d5c 12%, transparent);
+ }
+ 
+-.due-reminder {
++html:not([data-look="classic"]) .due-reminder {
+   margin: 14px 24px 0;
+   padding: 10px 14px;
+   border-radius: 12px;
+@@ -1185,38 +1185,38 @@ button:focus-visible,
+   border: 1px solid color-mix(in srgb, #f29b38 35%, transparent);
+ }
+ 
+-.due-reminder__card {
++html:not([data-look="classic"]) .due-reminder__card {
+   background: var(--color-background-3);
+   box-shadow: var(--dp-shadow);
+ }
+ 
+-.dialog__body,
+-[popover] > button {
++html:not([data-look="classic"]) .dialog__body,
++html:not([data-look="classic"]) [popover] > button {
+   background: var(--dp-card, var(--color-background-2));
+ }
+ 
+-[popover] {
++html:not([data-look="classic"]) [popover] {
+   border-radius: 10px;
+   overflow: hidden;
+ }
+ 
+-[popover] > button:hover {
++html:not([data-look="classic"]) [popover] > button:hover {
+   filter: none;
+   background: var(--color-background-2);
+ }
+ 
+ /* Dopame OS: lighter lanes; an empty lane shows a dashed drop area. */
+-.lane__content {
++html:not([data-look="classic"]) .lane__content {
+   background: color-mix(in srgb, var(--dp-lane, var(--color-accent)) 5%, var(--color-background-2));
+ }
+ 
+-.lane__content:empty {
++html:not([data-look="classic"]) .lane__content:empty {
+   border: 2px dashed color-mix(in srgb, var(--dp-lane, var(--color-accent)) 30%, transparent);
+   border-top: 3px solid var(--dp-lane, var(--color-accent));
+   background: color-mix(in srgb, var(--dp-lane, var(--color-accent)) 3%, transparent);
+ }
+ 
+-.card::before {
++html:not([data-look="classic"]) .card::before {
+   content: "";
+   position: absolute;
+   left: 0;
+@@ -1255,3 +1255,6 @@ button:focus-visible,
+   font-weight: 600;
+   cursor: pointer;
+ }
++
++/* Dopame OS: room in the header for the look switch, in both looks. */
++.app-header .search-input { max-width: 136px; }
