@@ -121,6 +121,21 @@ acdev action tasks-md move_card '{"name":"Call the school","to":"Done"}'
 
 列或卡片不存在时，回答是带原因的错误（如 `not_found`: `no lane "Nope"`），不会建错地方。
 
+#### 每个动作怎么测（总管评测用）
+
+在刚装好的应用上按顺序调用（界面是中文时，列名是「待办 / 进行中 / 已完成」，把下面的 `To do` 换成 `待办`）。
+
+| 顺序 | action | 对应核心功能 | 测试数据 | 预期结果 |
+|---|---|---|---|---|
+| 1 | `list_board` | 1. 看板列；3. 卡片 | `{}` | `lanes` 里有 3 列 `To do`、`In progress`、`Done`（按文件夹名排序，不一定是画面上的顺序），每列列出卡片名、标签、到期日 |
+| 2 | `create_lane` | 1. 新建列 | `{"name":"Agent"}` | `{"lane":"Agent"}`；看板最右边多出 **Agent** 列，数据目录多一个 `tasks/Agent/` 文件夹。同名再建一次返回 `exists` |
+| 3 | `create_card` | 2. 新建卡片；3. 存成 .md；4. 标签 | `{"lane":"To do","name":"Call the school","tags":["agent"],"due":"2026-12-31","content":"Ask about Friday."}` | `{"lane":"To do","card":"Call the school"}`；**To do** 列出现这张卡片，带 `agent` 标签和到期日；`tasks/To do/Call the school.md` 里是正文 `Ask about Friday.` 和标签、到期日 |
+| 4 | `move_card` | 2. 卡片换列，重开不丢 | `{"name":"Call the school","to":"Agent"}` | `{"card":"Call the school","from":"To do","to":"Agent"}`；卡片到了 **Agent** 列，`.md` 文件移到 `tasks/Agent/`；关掉应用再打开，还在 Agent 列 |
+| 5 | `list_board` | 4. 按标签找卡片 | `{}` | **Agent** 列的卡片是 `{"name":"Call the school","tags":["agent"],"due":"2026-12-31"}` |
+| 6 | `export_board` | 新功能：导出看板 | `{}` | `markdown` 以 `# Tasks.md` 开头，每列一个 `##`，里面有 `### Call the school` 和正文 |
+| 7 | `create_card` | 出错时 | `{"lane":"Nope","name":"x"}` | 错误 `not_found`，说明里列出现有的列；看板不变 |
+
+
 ## 和原项目的不同
 
 - 没有 PWA（离线安装、自动更新）。
@@ -144,7 +159,7 @@ acdev test      # 在真实的 acde 运行时里跑端到端测试
 
 ## 端到端测试
 
-`e2e/` 里的测试在真实运行时里跑，每个测试都从空的数据目录开始，所以也覆盖第一次启动。本机 Windows 上用 acdev 1.2.3 连续跑两遍，10 个全部通过：
+`e2e/` 里的测试在真实运行时里跑，每个测试都从空的数据目录开始，所以也覆盖第一次启动。本机 Windows 上用 acdev 1.2.3 连续跑两遍，11 个全部通过：
 
 | 测试 | 查什么 |
 |---|---|
@@ -158,6 +173,7 @@ acdev test      # 在真实的 acde 运行时里跑端到端测试
 | 外观切换 | 选原版后刷新还是原版，能切回新版 |
 | 总管调用 | list_board、create_lane、create_card、move_card、export_board |
 | 总管出错 | 不存在的列返回清楚的错误 |
+| 动作表 | 按「每个动作怎么测」一步步调用，每步结果都和表里写的一样 |
 
 ## AI 工具
 

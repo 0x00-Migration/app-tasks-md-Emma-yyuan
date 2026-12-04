@@ -121,6 +121,21 @@ acdev action tasks-md move_card '{"name":"Call the school","to":"Done"}'
 
 A missing lane or card returns an error with the reason (e.g. `not_found`: `no lane "Nope"`) and nothing is created in the wrong place.
 
+#### How to test each action (for the system agent's review)
+
+Call them in this order on a freshly installed app (with the Chinese interface the lanes are 「待办 / 进行中 / 已完成」, so use `待办` instead of `To do`).
+
+| Step | action | Core function | Test data | Expected result |
+|---|---|---|---|---|
+| 1 | `list_board` | 1. lanes; 3. cards | `{}` | `lanes` has 3 lanes, `To do`, `In progress` and `Done` (sorted by folder name, not always the order on screen), each with its card names, tags and due dates |
+| 2 | `create_lane` | 1. create a lane | `{"name":"Agent"}` | `{"lane":"Agent"}`; an **Agent** lane appears at the right, and the data folder gets `tasks/Agent/`. The same name again returns `exists` |
+| 3 | `create_card` | 2. create a card; 3. saved as .md; 4. tags | `{"lane":"To do","name":"Call the school","tags":["agent"],"due":"2026-12-31","content":"Ask about Friday."}` | `{"lane":"To do","card":"Call the school"}`; the card appears in **To do** with the `agent` tag and the due date; `tasks/To do/Call the school.md` holds `Ask about Friday.` with the tag and due date |
+| 4 | `move_card` | 2. move a card, kept after reopening | `{"name":"Call the school","to":"Agent"}` | `{"card":"Call the school","from":"To do","to":"Agent"}`; the card is in **Agent** and its `.md` file in `tasks/Agent/`; after closing and reopening the app it is still there |
+| 5 | `list_board` | 4. find cards by tag | `{}` | the **Agent** lane has `{"name":"Call the school","tags":["agent"],"due":"2026-12-31"}` |
+| 6 | `export_board` | new feature: export | `{}` | `markdown` starts with `# Tasks.md`, has a `##` per lane and `### Call the school` with its text |
+| 7 | `create_card` | errors | `{"lane":"Nope","name":"x"}` | error `not_found`, listing the lanes there are; the board does not change |
+
+
 ## Differences from the original
 
 - No PWA (offline install, auto update).
@@ -144,7 +159,7 @@ acdev test      # end-to-end tests in the real acde runtime
 
 ## End-to-end tests
 
-The tests in `e2e/` run in the real runtime. Each test starts with an empty data folder, so the first start is covered too. Run twice in a row on Windows with acdev 1.2.3, all 10 pass:
+The tests in `e2e/` run in the real runtime. Each test starts with an empty data folder, so the first start is covered too. Run twice in a row on Windows with acdev 1.2.3, all 11 pass:
 
 | Test | Checks |
 |---|---|
@@ -158,6 +173,7 @@ The tests in `e2e/` run in the real runtime. Each test starts with an empty data
 | Look switch | Classic stays after a reload, and New comes back |
 | Agent actions | list_board, create_lane, create_card, move_card, export_board |
 | Agent error | a missing lane returns a clear error |
+| Action table | calls the steps of "How to test each action" in order; every result is the one the table gives |
 
 ## AI tools
 
