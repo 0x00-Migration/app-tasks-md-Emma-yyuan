@@ -1,6 +1,6 @@
 # Tasks.md for Dopame OS
 
-> 状态：迁移进行中（2026-12-03）。核心功能已在 Bun + 浏览器里自测通过，还没有在干净的 Dopame OS 上验收过；验收前会在这里更新结果。
+> 状态：迁移完成，待主办方验收（2026-12-04）。用 acdev 1.2.3 打包通过（`acdev check`、`acdev build`），端到端测试在真实运行时里连续跑两遍全部通过（见下面「端到端测试」）。还没在 Dopame OS 虚拟机里验收：主办方说当前虚拟机镜像和 1.2.3 不兼容，正在处理。
 
 Tasks.md 是一个用文件存数据的看板：每一列是一个文件夹，每张卡片是一个 Markdown 文件。这个仓库把它迁到 Dopame OS 上，作为一个带后端的 Dopame 应用运行。
 
@@ -102,3 +102,51 @@ acdev build
 ## AI 工具
 
 - Kiro（Claude）：读代码、写补丁、写构建脚本和本说明，人工检查和测试。
+
+## 总管能调用（actions）
+
+`acde.config.jsonc` 里声明了 5 个 action，页面用 `acde:actions` 回答（补丁 `0014`）。它们走页面同一个 `/_api`，总管建的卡片和手工建的一样，都是 Markdown 文件。
+
+| action | 做什么 | 只读 |
+|---|---|---|
+| `list_board` | 列出所有列和卡片（标签、到期日） | 是 |
+| `create_lane` | 新建一列 | |
+| `create_card` | 在某列新建卡片，可带标签、到期日、正文 | |
+| `move_card` | 把卡片移到另一列 | |
+| `export_board` | 整个看板导出成一份 Markdown | 是 |
+
+验证：
+
+```sh
+acdev action tasks-md list_board
+acdev action tasks-md create_card '{"lane":"To do","name":"Call the school","tags":["agent"],"due":"2026-12-31"}'
+acdev action tasks-md move_card '{"name":"Call the school","to":"Done"}'
+```
+
+列或卡片不存在时，回答是带原因的错误（如 `not_found`: `no lane "Nope"`），不会建错地方。
+
+## 工具版本
+
+按主办方 2026-12-03 的群公告，用 acdev **1.2.3** 稳定版打包和测试。SDK 在项目里（`.acde-sdk/`，`file:./.acde-sdk`），打包不需要联网。
+
+```sh
+acdev check
+acdev build
+acdev test      # 在真实的 acde 运行时里跑端到端测试
+```
+
+## 端到端测试
+
+`e2e/` 里的测试在真实运行时里跑，每个测试都从空的数据目录开始，所以也覆盖第一次启动。本机 Windows 上用 acdev 1.2.3 连续跑两遍，全部通过：
+
+| 测试 | 查什么 |
+|---|---|
+| 新看板 | 3 列、示例卡片、今天到期提醒，语言跟界面一致 |
+| 新建卡片 | 保存后刷新还在 |
+| 拖动卡片 | 换列后刷新还在 |
+| 按标签筛选 | 只剩这个标签的卡片 |
+| 中英切换 | 按钮文字跟着变 |
+| 导出看板 | 得到整板 Markdown |
+| 总管调用 | list_board、create_lane、create_card、move_card、export_board |
+| 总管出错 | 不存在的列返回清楚的错误 |
+
