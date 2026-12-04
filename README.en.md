@@ -1,0 +1,159 @@
+# Tasks.md for Dopame OS
+
+[中文](README.md) | English
+
+> Status: migration done, waiting for the organizers' review (2026-12-04). Packaged with acdev 1.2.3 (`acdev check`, `acdev build`); the end-to-end tests pass in the real runtime, twice in a row (see "End-to-end tests").
+
+Tasks.md is a task board that keeps its data in files: each lane is a folder, each card is a Markdown file. This repository brings it to Dopame OS as a Dopame app with a backend.
+
+## Original project
+
+- Source: https://github.com/BaldissaraMatheus/Tasks.md
+- Version: tag `3.3.0` (commit `8f43374`), as a git submodule in `upstream/`
+- Editor submodule: https://github.com/BaldissaraMatheus/Stacks-Editor (commit `a25d53d`)
+- License: MIT (see `LICENSE`, kept as is)
+
+## Repository layout
+
+```
+upstream/               the original project, git submodule pinned to 3.3.0
+patches/                changes to the original, one patch per change
+scripts/build.mjs       builds the files below from upstream/ + patches/
+index.html, public/     generated frontend (Vite build of the original frontend)
+icon.png                app icon (the original logo)
+src/vendor/tasks-backend.mjs  generated backend (original backend and its npm dependencies in one ES module)
+src/server.js           backend entry, loads the backend above
+acde.config.jsonc       app config: entry, backend, data folder, agent actions
+e2e/                    end-to-end tests (acdev test)
+```
+
+The generated files are committed, so `acdev build` needs no network and no npm install. To rebuild from the original:
+
+```sh
+git submodule update --init --recursive
+bun scripts/build.mjs
+acdev check
+acdev build
+```
+
+## What changed and why
+
+| Patch | Change | Why |
+| --- | --- | --- |
+| `0001` | Drop the PWA plugin (vite-plugin-pwa) | Dopame pages have no Service Worker |
+| `0002` | Routes use the URL hash (`#/lane/card.md`); the API is always same-origin `/_api` | The app window always opens `index.html` and has no address bar; page and backend share the origin `http://acde.local`, with no host or port |
+| `0003` | Delete confirmations use an in-page dialog instead of `window.confirm()` | On Dopame `confirm()` always returns `false`, so deletes would never happen |
+| `0004` | The backend creates the task and image folders on start and no longer throws when they are missing | The original relies on the Docker entrypoint for that; on Dopame the data folder is empty on first start |
+| `0005` | Every button, input and select has a readable name (icon buttons say which lane or card, e.g. "Create card: Todo"); lane card counts are written as text | The system agent works by roles and names |
+| `0006` | New features: due reminder, board export, duplicate card, lane card limit | See "New features" |
+| `0007` | New look, with light and dark themes that follow the system | The original default theme is a grey GNOME style |
+| `0008` | New feature: Chinese interface | The original has only English and Spanish |
+| `0009`-`0013` | A new board starts with 3 lanes and a few sample cards (one explains how to use it), written in the interface language | The original opens empty, and a new user does not know where to start |
+| `0014` | New feature: 5 actions the system agent can call | See "System agent" |
+| `0015` | New feature: undo a delete for a few seconds; menu confirm buttons follow the interface language | A wrong delete can be taken back; the original confirm buttons were always English |
+
+One more small change happens at build time (in `scripts/build.mjs`, the original code is untouched): `@koa/multer` loads `multer` at run time through `fix-esm`, which the bundler cannot follow, so the build replaces it with a plain `require('multer')`. Same behaviour.
+
+## Services
+
+- Bundled: none. The backend is the original Koa server, run by Bun on Dopame OS.
+- Installed on site: none.
+- Communication: the backend listens on `PORT` (the Dopame runtime turns it into the app's private AF_UNIX socket); pages call it same-origin with `fetch('/_api/...')`.
+- Data, all under the app data folder `${ACDE_APP_DATA}`:
+  - `tasks/<lane>/<card>.md`: lanes and cards
+  - `config/sort.json`: manual order (after dragging)
+  - `config/tags.json`: tag colors
+  - `config/images/`: images uploaded into cards
+- The backend `lifetime` is `app`: all windows of the app share one backend and see the same board.
+
+## Core functions: how to verify
+
+1. Create, rename and delete lanes: click **New lane** at the top; open a lane's **⋮** (Show options) and pick **Rename** or **Delete lane** → the board changes, and so do the folders under `tasks/`.
+2. Create a card, drag it to another lane, and it stays after reopening: click **+** next to a lane name, drag the card to another lane → close and reopen the app; the card is still in the new lane, in the same order (the `.md` file moved to the new lane's folder; the order is in `config/sort.json`).
+3. Card content is saved as a `.md` file in its lane folder: open a card and write in the editor → `tasks/<lane>/<card>.md` has the same content.
+4. Tag a card and filter by tag: open a card, type a tag in **Add tag** and press Enter → the tag shows on the card; pick it in **Filter by tag** at the top → only cards with that tag are shown.
+
+## New features
+
+1. **Due reminder**: a bar under the header lists overdue cards and cards due today (from `[due:YYYY-MM-DD]` in the card); click a name to open the card. Hidden when nothing is due.
+   - Verify: set today as a card's due date → the bar shows "Due today (1): card (lane)"; click it → the card opens.
+2. **Export board**: **Export board** in the header turns the whole board (every lane and card, with content) into one Markdown document, to copy or download as `.md`.
+   - Verify: click **Export board** → the dialog shows "# Tasks.md", a "##" per lane and a "###" per card with its content.
+3. **Duplicate card**: the card **⋮** menu has **Duplicate**; it makes a copy in the same lane with the same content, tags and due date, named "name (copy)".
+   - Verify: pick **Duplicate** on a card → "name (copy)" appears below it, and a matching `.md` file with the same content appears in the data folder.
+4. **Lane card limit**: the lane **⋮** menu has **Set card limit**; the count then shows as "3 / 2", turns red when over, and says "over the limit of 2" in text. The limit is kept on this device, survives restarts and follows a lane rename.
+   - Verify: set a limit of 2 on a lane and add a third card → the count turns red "3 / 2".
+5. **Chinese interface**: pick **中文** under **Language** and every button, menu and hint is in Chinese; it is the default when the system language is Chinese.
+   - Verify: switch to Chinese → the header reads 「搜索卡片、排序、新建列、导出看板」.
+   - Note: lane and card names are your own folder and file names, so they do not change with the language. The sample board is written once, in the language of the first start.
+6. **Undo delete**: after deleting cards (one card, all cards of a lane, or a bulk delete), a bar at the bottom says "Deleted "name"" with **Undo**. Within 8 seconds, **Undo** brings the cards back with their content, tags and due dates, in the same lane and place.
+   - Verify: delete a card → the bar appears; click **Undo** → the card is back; close and reopen the app → it is still there.
+
+## System agent
+
+### Operable
+
+The header search box, sort, tag filter, view and language all have names; each lane has "Create card: lane" and "Show options: lane", each card "Show options: card"; the rename and tag inputs have names; menu items (Rename, Delete lane, Set card limit, Duplicate) are buttons; delete confirmation is an in-page dialog (Confirm / Cancel); the undo bar is a status region with an "Undo delete" button.
+
+### Callable (actions)
+
+`acde.config.jsonc` declares 5 actions, answered by the page through `acde:actions` (patch `0014`). They use the same `/_api` as the page, so a card made by the agent is a Markdown file like any other.
+
+| action | Does | Read only |
+|---|---|---|
+| `list_board` | Lists all lanes and cards (tags, due dates) | yes |
+| `create_lane` | Creates a lane | |
+| `create_card` | Creates a card in a lane, with optional tags, due date and content | |
+| `move_card` | Moves a card to another lane | |
+| `export_board` | Exports the whole board as one Markdown document | yes |
+
+Verify:
+
+```sh
+acdev action tasks-md list_board
+acdev action tasks-md create_card '{"lane":"To do","name":"Call the school","tags":["agent"],"due":"2026-12-31"}'
+acdev action tasks-md move_card '{"name":"Call the school","to":"Done"}'
+```
+
+A missing lane or card returns an error with the reason (e.g. `not_found`: `no lane "Nope"`) and nothing is created in the wrong place.
+
+## Differences from the original
+
+- No PWA (offline install, auto update).
+- URLs look like `index.html#/card.md` instead of `/card.md`.
+- The original can be served under a sub path with `BASE_PATH`; the Dopame version always lives at the app's own origin and does not use it.
+- Custom theme: the original reads `stylesheets/custom.css` from its config folder; the Dopame version uses its bundled new theme (light/dark, following the system).
+
+## Known issues
+
+- The organizers ask for acdev 1.2.3, which is what this app uses. acdev 2.0.7 fails on Windows when packaging an app with a backend (a path error the organizers confirmed); 1.2.3 is not affected.
+
+## Tool versions
+
+Following the organizers' group notice of 2026-12-03, packaged and tested with acdev **1.2.3** (stable). The SDK is in the project (`.acde-sdk/`, `file:./.acde-sdk`), so packaging needs no network.
+
+```sh
+acdev check
+acdev build
+acdev test      # end-to-end tests in the real acde runtime
+```
+
+## End-to-end tests
+
+The tests in `e2e/` run in the real runtime. Each test starts with an empty data folder, so the first start is covered too. Run twice in a row on Windows with acdev 1.2.3, all 9 pass:
+
+| Test | Checks |
+|---|---|
+| New board | 3 lanes, sample cards, due-today reminder, in the interface language |
+| New card | still there after a reload |
+| Drag a card | stays in the new lane after a reload |
+| Tag filter | only cards with that tag remain |
+| Language switch | button text follows |
+| Export board | the whole board as Markdown |
+| Undo delete | after Undo the card and its tags are back, and stay after a reload |
+| Agent actions | list_board, create_lane, create_card, move_card, export_board |
+| Agent error | a missing lane returns a clear error |
+
+## AI tools
+
+- Kiro (Claude): read the code, wrote the patches, build script, tests and this README; a person checked the interface and the test results.

@@ -1,0 +1,255 @@
+From: Emma-yyuan <yyuantim@163.com>
+Subject: [PATCH] Dopame (new feature): undo a delete for a few seconds; menu confirm buttons in the interface language
+
+---
+diff --git a/frontend/src/App.jsx b/frontend/src/App.jsx
+index 2eb702e..f10910d 100644
+--- a/frontend/src/App.jsx
++++ b/frontend/src/App.jsx
+@@ -26,7 +26,7 @@ import "./stylesheets/index.css";
+ import { KeyboardNavigationDialog } from "./components/keyboard-navigation-dialog";
+ import { useI18n } from "./i18n";
+ import { askConfirm } from "./components/confirm-dialog";
+-import { DueReminder, ExportDialog, boardToMarkdown, askNumber, laneLimits } from "./components/dopame-features";
++import { DueReminder, ExportDialog, UndoToast, boardToMarkdown, askNumber, laneLimits } from "./components/dopame-features";
+ 
+ function App() {
+   const [lanes, setLanes] = createSignal([]);
+@@ -381,7 +381,40 @@ function App() {
+     setExportMarkdown(boardToMarkdown(title() || "Tasks.md", lanes(), laneCards));
+   }
+ 
++  // Dopame OS (new feature): undo a delete. Keep what was deleted (and where it sat)
++  // for a few seconds; Undo writes the files back and puts the cards in their places.
++  const [deletedCards, setDeletedCards] = createSignal(null);
++
++  function rememberDeleted(cardsToDelete) {
++    const all = cards();
++    const entries = cardsToDelete
++      .map((card) => ({ card: structuredClone(card), index: all.findIndex((c) => c.lane === card.lane && c.name === card.name) }))
++      .filter((entry) => entry.index >= 0)
++      .sort((a, b) => a.index - b.index);
++    setDeletedCards(entries.length ? { board: board(), entries } : null);
++  }
++
++  async function undoDelete() {
++    const batch = deletedCards();
++    setDeletedCards(null);
++    if (!batch || batch.board !== board()) return;
++    await Promise.all(batch.entries.map(({ card }) =>
++      fetch(`${api}/resource${board()}/${encodeURIComponent(card.lane)}/${encodeURIComponent(card.name)}.md`, {
++        method: "POST",
++        headers: { "Content-Type": "application/json" },
++        body: JSON.stringify({ isFile: true, content: card.content || "" }),
++      })
++    ));
++    const newCards = structuredClone(cards());
++    for (const { card, index } of batch.entries) {
++      if (newCards.some((c) => c.lane === card.lane && c.name === card.name)) continue;
++      newCards.splice(Math.min(index, newCards.length), 0, card);
++    }
++    setCards(newCards);
++  }
++
+   function deleteCard(card) {
++    rememberDeleted([card]);
+     const newCards = structuredClone(cards());
+     fetch(`${api}/resource${board()}/${encodeURIComponent(card.lane)}/${encodeURIComponent(card.name)}.md`, {
+       method: "DELETE",
+@@ -541,6 +574,7 @@ function App() {
+ 
+   function handleDeleteCardsByLane(lane) {
+     const cardsToDelete = cards().filter((card) => card.lane === lane);
++    rememberDeleted(cardsToDelete);
+     for (const card of cardsToDelete) {
+       fetch(`${api}/resource${board()}/${encodeURIComponent(lane)}/${encodeURIComponent(card.name)}.md`, {
+         method: "DELETE",
+@@ -590,6 +624,7 @@ function App() {
+       selectedCards().has(getCardKey(card))
+     );
+ 
++    rememberDeleted(cardsToDelete);
+     // Delete all selected cards using existing API
+     const deletePromises = cardsToDelete.map((card) =>
+       fetch(`${api}/resource${board()}/${encodeURIComponent(card.lane)}/${encodeURIComponent(card.name)}.md`, {
+@@ -1292,6 +1327,16 @@ function App() {
+         t={t}
+         onOpen={(card) => navigate(`${basePath()}${board()}/${encodeURIComponent(card.name)}.md`)}
+       />
++      <Show when={deletedCards()} keyed>
++        {(batch) => (
++          <UndoToast
++            cards={batch.entries.map((entry) => entry.card)}
++            t={t}
++            onUndo={undoDelete}
++            onClose={() => { if (deletedCards() === batch) setDeletedCards(null); }}
++          />
++        )}
++      </Show>
+       <Show when={exportMarkdown()}>
+         <ExportDialog
+           markdown={exportMarkdown()}
+diff --git a/frontend/src/components/card-name.jsx b/frontend/src/components/card-name.jsx
+index 1180cb0..c72e305 100644
+--- a/frontend/src/components/card-name.jsx
++++ b/frontend/src/components/card-name.jsx
+@@ -83,6 +83,8 @@ export function CardName(props) {
+ 						id={`${props.name}-card-options`}
+ 						open={showMenu()}
+ 						options={menuOptions()}
++						confirmLabel={props.t()('common.confirm')}
++						cancelLabel={props.t()('common.cancel')}
+ 						onClose={handleMenuClose}
+ 						x={menuCoordinates()?.x}
+ 						y={menuCoordinates()?.y}
+diff --git a/frontend/src/components/dopame-features.jsx b/frontend/src/components/dopame-features.jsx
+index b276be5..9a97e9a 100644
+--- a/frontend/src/components/dopame-features.jsx
++++ b/frontend/src/components/dopame-features.jsx
+@@ -7,7 +7,7 @@
+ //    used to set a lane's card limit.
+ //  - laneLimits: card limits per lane ("work in progress" limits), kept in
+ //    localStorage, so they survive restarts.
+-import { createMemo, createSignal, For, Show, onMount } from "solid-js";
++import { createMemo, createSignal, For, Show, onMount, onCleanup } from "solid-js";
+ 
+ function todayString() {
+ 	const now = new Date();
+@@ -239,3 +239,31 @@ export const laneLimits = {
+ 		if (limit) laneLimits.set(board, newLane, limit);
+ 	},
+ };
++
++/**
++ * Dopame OS (new feature): after a delete, a bar at the bottom offers Undo for a few
++ * seconds. The cards are already gone from disk; Undo writes them back.
++ * @param {Object} props
++ * @param {Object[]} props.cards - the deleted cards
++ * @param {Function} props.onUndo
++ * @param {Function} props.onClose
++ * @param {Function} props.t
++ */
++export function UndoToast(props) {
++	onMount(() => {
++		const timer = setTimeout(() => props.onClose(), 8000);
++		onCleanup(() => clearTimeout(timer));
++	});
++	const text = () =>
++		props.cards.length === 1
++			? props.t()("dopame.deletedOne", { name: props.cards[0].name })
++			: props.t()("dopame.deletedMany", { count: props.cards.length });
++	return (
++		<div class="undo-toast" role="status">
++			<span class="undo-toast__text">{text()}</span>
++			<button type="button" class="undo-toast__button" aria-label={props.t()("dopame.undoLabel")} onClick={() => props.onUndo()}>
++				{props.t()("dopame.undo")}
++			</button>
++		</div>
++	);
++}
+diff --git a/frontend/src/components/lane-name.jsx b/frontend/src/components/lane-name.jsx
+index 510c1b0..deef198 100644
+--- a/frontend/src/components/lane-name.jsx
++++ b/frontend/src/components/lane-name.jsx
+@@ -104,6 +104,8 @@ export function LaneName(props) {
+ 						id={`${props.name}-lane-options`}
+ 						open={showMenu()}
+ 						options={menuOptions()}
++						confirmLabel={props.t()('common.confirm')}
++						cancelLabel={props.t()('common.cancel')}
+ 						onClose={handleCancel}
+ 						x={menuCoordinates()?.x}
+ 						y={menuCoordinates()?.y}
+diff --git a/frontend/src/components/menu.jsx b/frontend/src/components/menu.jsx
+index c585f6a..a64a413 100644
+--- a/frontend/src/components/menu.jsx
++++ b/frontend/src/components/menu.jsx
+@@ -94,14 +94,14 @@ export function Menu(props) {
+ 							handleKeyDown(e, () => handleOptionConfirmation(e), close)
+ 						}
+ 					>
+-						Confirm
++						{props.confirmLabel ?? "Confirm"}
+ 					</button>
+ 					<button
+ 						type="button"
+ 						onClick={close}
+ 						onKeyDown={(e) => handleKeyDown(e, close, close)}
+ 					>
+-						Cancel
++						{props.cancelLabel ?? "Cancel"}
+ 					</button>
+ 				</Show>
+ 			</div>
+diff --git a/frontend/src/i18n/locales/en.js b/frontend/src/i18n/locales/en.js
+index 0f8b234..576db16 100644
+--- a/frontend/src/i18n/locales/en.js
++++ b/frontend/src/i18n/locales/en.js
+@@ -34,6 +34,7 @@ export default {
+ 		copied: "Copied to the clipboard.", copyFailed: "Could not copy; select the text and copy it.", downloaded: "Saved as {{file}}.",
+ 		limitPrompt: "Card limit for lane {{lane}} (leave empty for no limit)", limitInput: "Card limit", ok: "OK",
+ 		overLimit: "over the limit of {{limit}}", copySuffix: "copy",
++		deletedOne: "Deleted \"{{name}}\"", deletedMany: "Deleted {{count}} cards", undo: "Undo", undoLabel: "Undo delete",
+ 	},
+ 	keyboard: { title: "Keyboard Shortcuts", sections: { navigation: "Navigation", cardActions: "Card actions", general: "General" }, shortcuts: {} },
+ }
+diff --git a/frontend/src/i18n/locales/es.js b/frontend/src/i18n/locales/es.js
+index 7b6fdc3..6e8c80f 100644
+--- a/frontend/src/i18n/locales/es.js
++++ b/frontend/src/i18n/locales/es.js
+@@ -35,6 +35,7 @@ export default {
+ 		copied: "Copiado al portapapeles.", copyFailed: "No se pudo copiar; selecciona el texto y cópialo.", downloaded: "Guardado como {{file}}.",
+ 		limitPrompt: "Límite de tarjetas de la columna {{lane}} (vacío para sin límite)", limitInput: "Límite de tarjetas", ok: "Aceptar",
+ 		overLimit: "supera el límite de {{limit}}", copySuffix: "copia",
++		deletedOne: "Se eliminó \"{{name}}\"", deletedMany: "Se eliminaron {{count}} tarjetas", undo: "Deshacer", undoLabel: "Deshacer eliminación",
+ 	},
+ 	keyboard: { title: "Atajos de teclado", sections: { navigation: "Navegación", cardActions: "Acciones de tarjeta", general: "General" }, shortcuts: {} },
+ }
+diff --git a/frontend/src/i18n/locales/zh.js b/frontend/src/i18n/locales/zh.js
+index c215319..15e9aa4 100644
+--- a/frontend/src/i18n/locales/zh.js
++++ b/frontend/src/i18n/locales/zh.js
+@@ -35,6 +35,7 @@ export default {
+ 		copied: "已复制到剪贴板。", copyFailed: "复制失败，请选中文字后手动复制。", downloaded: "已保存为 {{file}}。",
+ 		limitPrompt: "{{lane}} 最多放几张卡片（留空表示不限）", limitInput: "卡片上限", ok: "确定",
+ 		overLimit: "超过上限 {{limit}}", copySuffix: "副本",
++		deletedOne: "已删除「{{name}}」", deletedMany: "已删除 {{count}} 张卡片", undo: "撤销", undoLabel: "撤销删除",
+ 	},
+ 	keyboard: { title: "快捷键", sections: { navigation: "移动", cardActions: "卡片操作", general: "通用" }, shortcuts: {} },
+ }
+diff --git a/frontend/src/stylesheets/index.css b/frontend/src/stylesheets/index.css
+index cc078e4..6f44088 100644
+--- a/frontend/src/stylesheets/index.css
++++ b/frontend/src/stylesheets/index.css
+@@ -1227,3 +1227,31 @@ button:focus-visible,
+   background: var(--dp-lane, var(--color-accent));
+   opacity: 0.7;
+ }
++/* Dopame OS (new feature): undo a delete. */
++.undo-toast {
++  position: fixed;
++  left: 50%;
++  bottom: 24px;
++  transform: translateX(-50%);
++  z-index: 50;
++  display: flex;
++  align-items: center;
++  gap: 14px;
++  max-width: min(560px, 90vw);
++  padding: 10px 12px 10px 18px;
++  border-radius: 10px;
++  background: #1f2430;
++  color: #fff;
++  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
++}
++.undo-toast__text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
++.undo-toast__button {
++  flex: none;
++  padding: 4px 12px;
++  border: 0;
++  border-radius: 6px;
++  background: #fff;
++  color: #1f2430;
++  font-weight: 600;
++  cursor: pointer;
++}

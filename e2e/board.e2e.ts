@@ -68,6 +68,26 @@ test('export board shows the whole board as Markdown', async ({ app }) => {
   await expect(app!.getByRole('textbox', { name: zh ? '看板内容（Markdown）' : 'Board as Markdown' })).toHaveValue(/# Tasks\.md/)
 })
 
+test('a deleted card comes back with Undo, with its content, and stays after a reload', async ({ app, acde }) => {
+  const zh = await isChinese(app)
+  const todo = zh ? '待办' : 'To do'
+  await acde.action('tasks-md', 'create_card', { lane: todo, name: 'Pay the rent', tags: ['home'], content: 'Before Friday.' })
+  const options = app!.getByRole('button', { name: /^(更多操作|Show options): Pay the rent$/ })
+  await expect(options).toHaveCount(1)
+  await options.click()
+  await app!.getByRole('button', { name: zh ? '删除' : 'Delete', exact: true }).click()
+  await app!.getByRole('button', { name: zh ? '确定' : 'Confirm', exact: true }).click()
+  await expect(options).toHaveCount(0)
+  await expect(app!.getByText(zh ? '已删除「Pay the rent」' : 'Deleted "Pay the rent"')).toHaveCount(1)
+  await app!.getByRole('button', { name: zh ? '撤销删除' : 'Undo delete' }).click()
+  await expect(options).toHaveCount(1)
+  await app!.reload()
+  await expect(options).toHaveCount(1)
+  const listed: any = await acde.action('tasks-md', 'list_board', {})
+  const lane = listed.output.lanes.find((l: any) => l.name === todo)
+  expect(lane.cards.find((c: any) => c.name === 'Pay the rent').tags).toEqual(['home'])
+})
+
 // The actions the system agent calls (acdev action / acde.action), on a new board.
 test('the agent lists the board, creates a card in a new lane and moves it', async ({ app, acde }) => {
   const zh = await isChinese(app)
