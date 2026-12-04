@@ -51,6 +51,13 @@ run(npx, ["vite", "build", "--base=./", "--emptyOutDir", "--outDir", dist], fron
 rmSync(join(root, "public"), { recursive: true, force: true });
 cpSync(dist, join(root, "public"), { recursive: true });
 renameSync(join(root, "public", "index.html"), join(root, "index.html"));
+// acdev 1.2.x bundles index.html from the project root and finds public/ files
+// only through paths that start with "/" (public/ is served at the app root).
+const page = join(root, "index.html");
+writeFileSync(
+	page,
+	readFileSync(page, "utf8").replace(/(src|href)="(?:\.\/)?(assets|favicon|stylesheets)\//g, '$1="/$2/'),
+);
 rmSync(join(root, "public", "favicon", "apple-touch-icon.png~"), { force: true });
 cpSync(join(root, "public", "favicon", "android-chrome-192x192.png"), join(root, "icon.png"));
 

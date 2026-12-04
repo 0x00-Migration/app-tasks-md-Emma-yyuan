@@ -1,0 +1,48 @@
+From: Emma-yyuan <yyuantim@163.com>
+Subject: [PATCH] Dopame: the starter board follows the interface language the page sends
+
+---
+diff --git a/backend/server.js b/backend/server.js
+index cf1b227..fea30ee 100644
+--- a/backend/server.js
++++ b/backend/server.js
+@@ -354,7 +354,8 @@ fs.mkdirSync(`${CONFIG_DIR}/images`, { recursive: true });
+ // Dopame OS: a new board starts with three lanes in order and sample cards that
+ // show how to use it, instead of an empty page. Lane and card names are folder
+ // and file names, so they are written once, in the language of the first window
+-// that opens the board (its Accept-Language), and never change after that. Only
++// that opens the board (the interface language it sends, else its
++// Accept-Language), and never change after that. Only
+ // when the tasks folder is empty and the board was never set up (no sort.json),
+ // so a user's own board, even an emptied one, is never touched.
+ const STARTER = {
+@@ -420,7 +421,7 @@ function ensureStarterBoard(ctx) {
+   starterPending = false;
+   try {
+     if (fs.readdirSync(TASKS_DIR).length !== 0 || fs.existsSync(`${CONFIG_DIR}/sort.json`)) return;
+-    const language = String(ctx.get("accept-language") || "").trim().toLowerCase();
++    const language = String(ctx.get("x-tasks-locale") || ctx.get("accept-language") || "").trim().toLowerCase();
+     const starter = language.startsWith("zh") ? STARTER.zh : STARTER.en;
+     // Dates for the sample cards: today and three days from now, as YYYY-MM-DD.
+     const day = (offset) => {
+diff --git a/frontend/src/App.jsx b/frontend/src/App.jsx
+index c3f47e8..2eb702e 100644
+--- a/frontend/src/App.jsx
++++ b/frontend/src/App.jsx
+@@ -130,6 +130,8 @@ function App() {
+     const resourcesReq = fetch(`${api}/resource${board()}`, {
+       method: "GET",
+       mode: "cors",
++      // Dopame OS: the backend writes the starter board of a new board in this language.
++      headers: { "x-tasks-locale": locale() },
+     }).then((res) => res.json());
+     const tagsReq = fetch(`${api}/tags${board()}`, {
+       method: "GET",
+@@ -144,6 +146,7 @@ function App() {
+     );
+     const sortReq = fetch(`${api}/sort${board()}`, {
+       method: "GET",
++      headers: { "x-tasks-locale": locale() },
+     }).then((res) => res.json());
+     const [remoteTagOptions, resources, manualSort] = await Promise.all([
+       tagsReq,

@@ -30328,7 +30328,7 @@ var require_server = __commonJS(function() {
     try {
       if (fs.readdirSync(TASKS_DIR).length !== 0 || fs.existsSync(`${CONFIG_DIR}/sort.json`))
         return;
-      const language = String(ctx.get("accept-language") || "").trim().toLowerCase();
+      const language = String(ctx.get("x-tasks-locale") || ctx.get("accept-language") || "").trim().toLowerCase();
       const starter = language.startsWith("zh") ? STARTER.zh : STARTER.en;
       const day = (offset) => {
         const date = new Date(Date.now() + offset * 86400000);
