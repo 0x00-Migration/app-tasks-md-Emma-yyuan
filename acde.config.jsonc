@@ -57,7 +57,9 @@
         },
         "required": ["name", "to"],
         "additionalProperties": false
-      }
+      },
+      // Moves an existing card (its .md file) to another lane: changes existing data.
+      "annotations": { "destructive": true }
     },
     {
       "name": "export_board",

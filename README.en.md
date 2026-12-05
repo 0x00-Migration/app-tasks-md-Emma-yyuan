@@ -103,13 +103,15 @@ The header search box, sort, tag filter, view and language all have names; each 
 
 `acde.config.jsonc` declares 5 actions, answered by the page through `acde:actions` (patch `0014`). They use the same `/_api` as the page, so a card made by the agent is a Markdown file like any other.
 
-| action | Does | Read only |
-|---|---|---|
-| `list_board` | Lists all lanes and cards (tags, due dates) | yes |
-| `create_lane` | Creates a lane | |
-| `create_card` | Creates a card in a lane, with optional tags, due date and content | |
-| `move_card` | Moves a card to another lane | |
-| `export_board` | Exports the whole board as one Markdown document | yes |
+| action | Does | Read only | Changes or deletes data |
+|---|---|---|---|
+| `list_board` | Lists all lanes and cards (tags, due dates) | yes | No |
+| `create_lane` | Creates a lane (an existing name returns an error, nothing is overwritten) | no | No |
+| `create_card` | Creates a card in a lane, with optional tags, due date and content (an existing name returns an error, nothing is overwritten) | no | No |
+| `move_card` | Moves a card to another lane | no | Yes: changes an existing card, moving its `.md` file to another lane's folder |
+| `export_board` | Exports the whole board as one Markdown document | yes | No |
+
+Actions marked "Yes" carry `"destructive": true` in `acde.config.jsonc`; when the agent calls one, Dopame stops at a system confirm dialog first (FAQ Q22). The others run directly.
 
 Verify:
 

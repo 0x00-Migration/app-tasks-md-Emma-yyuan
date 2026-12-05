@@ -103,13 +103,15 @@ acdev build
 
 `acde.config.jsonc` 里声明了 5 个 action，页面用 `acde:actions` 回答（补丁 `0014`）。它们走页面同一个 `/_api`，总管建的卡片和手工建的一样，都是 Markdown 文件。
 
-| action | 做什么 | 只读 |
-|---|---|---|
-| `list_board` | 列出所有列和卡片（标签、到期日） | 是 |
-| `create_lane` | 新建一列 | |
-| `create_card` | 在某列新建卡片，可带标签、到期日、正文 | |
-| `move_card` | 把卡片移到另一列 | |
-| `export_board` | 整个看板导出成一份 Markdown | 是 |
+| action | 做什么 | 只读 | 会删改数据 |
+|---|---|---|---|
+| `list_board` | 列出所有列和卡片（标签、到期日） | 是 | 否 |
+| `create_lane` | 新建一列（同名已存在时报错，不覆盖） | 否 | 否 |
+| `create_card` | 在某列新建卡片，可带标签、到期日、正文（同名已存在时报错，不覆盖） | 否 | 否 |
+| `move_card` | 把卡片移到另一列 | 否 | 是：改动已有卡片，把它的 `.md` 文件移到另一列的文件夹 |
+| `export_board` | 整个看板导出成一份 Markdown | 是 | 否 |
+
+标「会删改数据：是」的 action 在 `acde.config.jsonc` 里带 `"destructive": true`；总管调用它们时，Dopame 会先弹出系统确认框，由用户确认后才执行（FAQ Q22）。其余 action 直接执行。
 
 验证：
 
