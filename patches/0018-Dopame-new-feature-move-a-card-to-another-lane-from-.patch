@@ -1,0 +1,78 @@
+From: Emma-yyuan <yyuantim@163.com>
+Subject: [PATCH] Dopame: new feature: move a card to another lane from its menu
+
+---
+diff --git a/frontend/src/App.jsx b/frontend/src/App.jsx
+index f10910d..f7869fc 100644
+--- a/frontend/src/App.jsx
++++ b/frontend/src/App.jsx
+@@ -1480,6 +1480,8 @@ function App() {
+                               onRenameBtnClick={() => startRenamingCard(card)}
+                               onDelete={() => deleteCard(card)}
+                               onDuplicate={() => duplicateCard(card)}
++                              otherLanes={lanes().filter((name) => name !== card.lane)}
++                              onMoveToLane={(name) => moveCardToLane(card, name)}
+                               onClick={() =>
+                                 navigate(
+                                   `${basePath()}${board()}/${encodeURIComponent(card.name)}.md`
+diff --git a/frontend/src/components/card-name.jsx b/frontend/src/components/card-name.jsx
+index c72e305..d6edb8d 100644
+--- a/frontend/src/components/card-name.jsx
++++ b/frontend/src/components/card-name.jsx
+@@ -12,6 +12,8 @@ import { IconEllipsisVertical } from '@stackoverflow/stacks-icons/icons'
+  * @param {Function} props.onRenameBtnClick
+  * @param {Function} props.onDelete
+  * @param {Function} props.onDuplicate - Dopame OS (new feature): copy the card
++ * @param {string[]} [props.otherLanes] - Dopame OS (new feature): lanes this card can be moved to from the menu
++ * @param {Function} [props.onMoveToLane] - Dopame OS (new feature): called with the lane name
+  * @param {Function} props.t
+  */
+ export function CardName(props) {
+@@ -32,6 +34,11 @@ export function CardName(props) {
+ 		{ label: props.t()('cardName.rename'), onClick: startRenamingCard },
+ 		// Dopame OS (new feature): duplicate a card with its content and tags.
+ 		{ label: props.t()('cardName.duplicate'), onClick: () => { setShowMenu(false); props.onDuplicate?.(); } },
++		// Dopame OS (new feature): move the card to another lane without dragging.
++		...(props.otherLanes ?? []).map((lane) => ({
++			label: props.t()('dopame.moveTo', { lane }),
++			onClick: () => { setShowMenu(false); props.onMoveToLane?.(lane); },
++		})),
+ 		{
+ 			label: props.t()('cardName.delete'),
+ 			onClick: props.onDelete,
+diff --git a/frontend/src/i18n/locales/en.js b/frontend/src/i18n/locales/en.js
+index 61a5eeb..39498b5 100644
+--- a/frontend/src/i18n/locales/en.js
++++ b/frontend/src/i18n/locales/en.js
+@@ -36,6 +36,7 @@ export default {
+ 		overLimit: "over the limit of {{limit}}", copySuffix: "copy",
+ 		deletedOne: "Deleted \"{{name}}\"", deletedMany: "Deleted {{count}} cards", undo: "Undo", undoLabel: "Undo delete",
+ 		look: "Look", lookNew: "New", lookClassic: "Classic",
++		moveTo: "Move to {{lane}}",
+ 	},
+ 	keyboard: { title: "Keyboard Shortcuts", sections: { navigation: "Navigation", cardActions: "Card actions", general: "General" }, shortcuts: {} },
+ }
+diff --git a/frontend/src/i18n/locales/es.js b/frontend/src/i18n/locales/es.js
+index f8f3d99..9acad0d 100644
+--- a/frontend/src/i18n/locales/es.js
++++ b/frontend/src/i18n/locales/es.js
+@@ -37,6 +37,7 @@ export default {
+ 		overLimit: "supera el límite de {{limit}}", copySuffix: "copia",
+ 		deletedOne: "Se eliminó \"{{name}}\"", deletedMany: "Se eliminaron {{count}} tarjetas", undo: "Deshacer", undoLabel: "Deshacer eliminación",
+ 		look: "Aspecto", lookNew: "Nuevo", lookClassic: "Clásico",
++		moveTo: "Mover a {{lane}}",
+ 	},
+ 	keyboard: { title: "Atajos de teclado", sections: { navigation: "Navegación", cardActions: "Acciones de tarjeta", general: "General" }, shortcuts: {} },
+ }
+diff --git a/frontend/src/i18n/locales/zh.js b/frontend/src/i18n/locales/zh.js
+index 9212a13..788eee2 100644
+--- a/frontend/src/i18n/locales/zh.js
++++ b/frontend/src/i18n/locales/zh.js
+@@ -37,6 +37,7 @@ export default {
+ 		overLimit: "超过上限 {{limit}}", copySuffix: "副本",
+ 		deletedOne: "已删除「{{name}}」", deletedMany: "已删除 {{count}} 张卡片", undo: "撤销", undoLabel: "撤销删除",
+ 		look: "外观", lookNew: "新版", lookClassic: "原版",
++		moveTo: "移到「{{lane}}」",
+ 	},
+ 	keyboard: { title: "快捷键", sections: { navigation: "移动", cardActions: "卡片操作", general: "通用" }, shortcuts: {} },
+ }

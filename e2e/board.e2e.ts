@@ -88,6 +88,35 @@ test('a deleted card comes back with Undo, with its content, and stays after a r
   expect(lane.cards.find((c: any) => c.name === 'Pay the rent').tags).toEqual(['home'])
 })
 
+test('a card is moved to another lane from its menu, without dragging, and stays there after a reload', async ({ app, acde }) => {
+  const zh = await isChinese(app)
+  const todo = zh ? '待办' : 'To do'
+  const done = zh ? '已完成' : 'Done'
+  await acde.action('tasks-md', 'create_card', { lane: todo, name: 'Send the invoice', content: 'Before Monday.' })
+  const options = app!.getByRole('button', { name: /^(更多操作|Show options): Send the invoice$/ })
+  await expect(options).toHaveCount(1)
+  await options.click()
+  // The menu offers every lane except the card's own.
+  await expect(app!.getByRole('button', { name: zh ? '移到「待办」' : 'Move to To do', exact: true })).toHaveCount(0)
+  await app!.getByRole('button', { name: zh ? '移到「已完成」' : 'Move to Done', exact: true }).click()
+  const where = async () => {
+    const listed: any = await acde.action('tasks-md', 'list_board', {})
+    return listed.output.lanes.filter((l: any) => l.cards.some((c: any) => c.name === 'Send the invoice')).map((l: any) => l.name)
+  }
+  const settled = async () => {
+    for (let i = 0; i < 40; i++) {
+      const lanes = await where()
+      if (lanes.length === 1 && lanes[0] === done) return lanes
+      await new Promise((resolve) => setTimeout(resolve, 250))
+    }
+    return where()
+  }
+  expect(await settled()).toEqual([done])
+  await app!.reload()
+  await expect(options).toHaveCount(1)
+  expect(await where()).toEqual([done])
+})
+
 test('the look switches between the new one and the original, and is kept', async ({ app }) => {
   await isChinese(app)
   const look = app!.getByRole('combobox', { name: /^(外观|Look)$/ })
