@@ -158,7 +158,7 @@ Call them in this order on a freshly installed app (with the Chinese interface t
 ## Known issues
 
 - The organizers ask for acdev 1.2.3, which is what this app uses. acdev 2.0.7 fails on Windows when packaging an app with a backend (a path error the organizers confirmed); 1.2.3 is not affected.
-- On the public Dopame images up to 2026-12-05 (acdes 0.2.1), backend data under the app data folder is not kept after quit (lanes, cards, sort order and tag colours live there), and the app memory cap is only 1 GiB (this app sets no heapMb); FAQ Q22 says the review image fixed both.
+- Data: closing and reopening the app keeps its data (the lanes, cards, sort order and tag colours in `ACDE_APP_DATA`). Verified in a Dopame VM (image dopameos-20261205: the data was there after quitting the app and after restarting the session). Memory: without heapMb the cap is 1 GiB, with heapMb: 1024 it is 4 GiB (FAQ Q19); this app sets no `heapMb`, so the cap is 1 GiB.
 
 ## Tool versions
 

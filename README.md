@@ -158,7 +158,7 @@ acdev action tasks-md move_card '{"name":"Call the school","to":"Done"}'
 ## 已知问题
 
 - 按主办方要求用 acdev 1.2.3。acdev 2.0.7 在 Windows 上打包带后端的应用会报路径错误（主办方已确认），不影响 1.2.3。
-- 在 2026-12-05 之前的公开 Dopame 镜像（acdes 0.2.1）上，应用数据目录里的后端数据退出应用后不保留（列、卡片、排序、标签颜色都在这里），应用内存上限也只有 1 GiB（本应用没有设 heapMb）；FAQ Q22 说评审镜像已修好这两点。
+- 数据：关掉应用再打开，数据还在（ACDE_APP_DATA 里的列、卡片、排序、标签颜色）。已在 Dopame 虚拟机里验证（镜像 dopameos-20261205：退出应用后、重启会话后数据都在）。内存：不设 heapMb 时上限是 1 GiB，设 heapMb: 1024 是 4 GiB（FAQ Q19）；本应用没有设 `heapMb`，内存上限是 1 GiB。
 
 ## 工具版本
 
