@@ -13,6 +13,16 @@ Tasks.md 是一个用文件存数据的看板：每一列是一个文件夹，�
 - 编辑器子模块：https://github.com/BaldissaraMatheus/Stacks-Editor（提交 `a25d53d`）
 - 许可证：MIT（见 `LICENSE`，原样保留）
 
+## 怎么装
+
+```sh
+git clone https://github.com/0x00-Migration/app-tasks-md-Emma-yyuan.git
+cd app-tasks-md-Emma-yyuan
+acdev install        # 打包并装进 Dopame OS，不用联网
+```
+
+装好就能用，不用补依赖、改配置或敲命令。第一次打开时应用自己建好 3 列和几张示例卡片。
+
 ## 仓库结构
 
 ```
@@ -148,6 +158,7 @@ acdev action tasks-md move_card '{"name":"Call the school","to":"Done"}'
 ## 已知问题
 
 - 按主办方要求用 acdev 1.2.3。acdev 2.0.7 在 Windows 上打包带后端的应用会报路径错误（主办方已确认），不影响 1.2.3。
+- 在 2026-12-05 之前的公开 Dopame 镜像（acdes 0.2.1）上，应用数据目录里的后端数据退出应用后不保留（列、卡片、排序、标签颜色都在这里），应用内存上限也只有 1 GiB（本应用没有设 heapMb）；FAQ Q22 说评审镜像已修好这两点。
 
 ## 工具版本
 

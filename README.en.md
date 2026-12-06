@@ -13,6 +13,16 @@ Tasks.md is a task board that keeps its data in files: each lane is a folder, ea
 - Editor submodule: https://github.com/BaldissaraMatheus/Stacks-Editor (commit `a25d53d`)
 - License: MIT (see `LICENSE`, kept as is)
 
+## Install
+
+```sh
+git clone https://github.com/0x00-Migration/app-tasks-md-Emma-yyuan.git
+cd app-tasks-md-Emma-yyuan
+acdev install        # builds and installs it into Dopame OS, no network needed
+```
+
+Once installed it works: no extra dependencies, configuration or commands. On first start the app makes 3 lanes and a few sample cards itself.
+
 ## Repository layout
 
 ```
@@ -148,6 +158,7 @@ Call them in this order on a freshly installed app (with the Chinese interface t
 ## Known issues
 
 - The organizers ask for acdev 1.2.3, which is what this app uses. acdev 2.0.7 fails on Windows when packaging an app with a backend (a path error the organizers confirmed); 1.2.3 is not affected.
+- On the public Dopame images up to 2026-12-05 (acdes 0.2.1), backend data under the app data folder is not kept after quit (lanes, cards, sort order and tag colours live there), and the app memory cap is only 1 GiB (this app sets no heapMb); FAQ Q22 says the review image fixed both.
 
 ## Tool versions
 
