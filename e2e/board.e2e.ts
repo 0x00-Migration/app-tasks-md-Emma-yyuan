@@ -5,6 +5,11 @@ import { test, expect } from 'acdev/test'
 
 const CREATE = /^(新建卡片|Create card): /
 
+// An agent action makes the page reload about 300 ms later to show what changed.
+// Wait for that reload before touching the page, or the click can hit the old page
+// and fail with "the page went away".
+const afterAction = () => new Promise((resolve) => setTimeout(resolve, 1500))
+
 async function isChinese(app: any) {
   await expect(app.getByRole('button', { name: CREATE })).toHaveCount(3)
   return (await app.getByRole('button', { name: '导出看板' }).count()) > 0
@@ -72,6 +77,7 @@ test('a deleted card comes back with Undo, with its content, and stays after a r
   const zh = await isChinese(app)
   const todo = zh ? '待办' : 'To do'
   await acde.action('tasks-md', 'create_card', { lane: todo, name: 'Pay the rent', tags: ['home'], content: 'Before Friday.' })
+    await afterAction()
   const options = app!.getByRole('button', { name: /^(更多操作|Show options): Pay the rent$/ })
   await expect(options).toHaveCount(1)
   await options.click()
@@ -93,6 +99,7 @@ test('a card is moved to another lane from its menu, without dragging, and stays
   const todo = zh ? '待办' : 'To do'
   const done = zh ? '已完成' : 'Done'
   await acde.action('tasks-md', 'create_card', { lane: todo, name: 'Send the invoice', content: 'Before Monday.' })
+    await afterAction()
   const options = app!.getByRole('button', { name: /^(更多操作|Show options): Send the invoice$/ })
   await expect(options).toHaveCount(1)
   await options.click()
@@ -138,12 +145,14 @@ test('the agent lists the board, creates a card in a new lane and moves it', asy
   expect(listed.output.lanes.map((l: any) => l.name)).toContain(todo)
 
   expect((await acde.action('tasks-md', 'create_lane', { name: 'Agent' }) as any).ok).toBe(true)
+  await afterAction()
   await expect(app!.getByRole('button', { name: CREATE })).toHaveCount(4)
 
   const made: any = await acde.action('tasks-md', 'create_card', {
     lane: todo, name: 'Call the school', tags: ['agent'], due: '2026-12-31', content: 'Ask about Friday.',
   })
   expect(made.ok).toBe(true)
+  await afterAction()
   await expect(app!.getByRole('button', { name: /^(更多操作|Show options): Call the school$/ })).toHaveCount(1)
 
   expect((await acde.action('tasks-md', 'move_card', { name: 'Call the school', to: 'Agent' }) as any).ok).toBe(true)
