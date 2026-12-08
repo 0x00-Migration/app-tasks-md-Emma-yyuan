@@ -2,9 +2,17 @@
 
 [中文](README.md) | English
 
-> Status: migration done, waiting for the organizers' review (2026-12-04). Packaged with acdev 1.2.3 (`acdev check`, `acdev build`); the end-to-end tests pass in the real runtime, twice in a row (see "End-to-end tests"). It was also installed and opened in a Dopame OS VM on the organizers' 12/03 stable image (`dopameos-20261203T125313Z`); the interface and backend work.
+> Status: migration done, waiting for the organizers' review (2026-12-09, code commit `3f531b5`). Packaged with acdev 1.2.3 (`acdev check`, `acdev build`); the 12 end-to-end tests (2 files) pass twice in a row in the real runtime (see "End-to-end tests"). The app was also installed and opened in a Dopame OS VM on the organizers' stable image (`dopameos-20261205`); the interface and the backend both work.
 
 Tasks.md is a task board that keeps its data in files: each lane is a folder, each card is a Markdown file. This repository brings it to Dopame OS as a Dopame app with a backend.
+
+## Screenshots
+
+Taken with acdev's local runtime (`app.screenshot`), Chinese interface, New look.
+
+| Board | Card menu (move to a lane) | Export board |
+| --- | --- | --- |
+| ![Board](docs/board.png) | ![Card menu](docs/move-menu.png) | ![Export board](docs/export.png) |
 
 ## Original project
 
@@ -48,21 +56,22 @@ acdev build
 
 ## What changed and why
 
-| Patch | Change | Why |
-| --- | --- | --- |
-| `0001` | Drop the PWA plugin (vite-plugin-pwa) | Dopame pages have no Service Worker |
-| `0002` | Routes use the URL hash (`#/lane/card.md`); the API is always same-origin `/_api` | The app window always opens `index.html` and has no address bar; page and backend share the origin `http://acde.local`, with no host or port |
-| `0003` | Delete confirmations use an in-page dialog instead of `window.confirm()` | On Dopame `confirm()` always returns `false`, so deletes would never happen |
-| `0004` | The backend creates the task and image folders on start and no longer throws when they are missing | The original relies on the Docker entrypoint for that; on Dopame the data folder is empty on first start |
-| `0005` | Every button, input and select has a readable name (icon buttons say which lane or card, e.g. "Create card: Todo"); lane card counts are written as text | The system agent works by roles and names |
-| `0006` | New features: due reminder, board export, duplicate card, lane card limit | See "New features" |
-| `0007` | New look, with light and dark themes that follow the system | The original default theme is a grey GNOME style |
-| `0008` | New feature: Chinese interface | The original has only English and Spanish |
-| `0009`-`0013` | A new board starts with 3 lanes and a few sample cards (one explains how to use it), written in the interface language | The original opens empty, and a new user does not know where to start |
-| `0014` | New feature: 5 actions the system agent can call | See "System agent" |
-| `0015` | New feature: undo a delete for a few seconds; menu confirm buttons follow the interface language | A wrong delete can be taken back; the original confirm buttons were always English |
-| `0016` | New feature: switch between a **New** and a **Classic** look in the header | People who prefer the original look can have it back |
-| `0017` | Lane names stay on one line; each row of a card keeps its own height | On Dopame OS a lane name was sometimes squeezed to one character wide, and a card's title row to 0 px high, so it disappeared |
+| Patch | Change | Why | Scoring item |
+| --- | --- | --- | --- |
+| `0001` | Drop the PWA plugin (vite-plugin-pwa) | Dopame pages have no Service Worker | Core functions run |
+| `0002` | Routes use the URL hash (`#/lane/card.md`); the API is always same-origin `/_api` | The app window always opens `index.html` and has no address bar; page and backend share the origin `http://acde.local`, with no host or port | Core functions run |
+| `0003` | Delete confirmations use an in-page dialog instead of `window.confirm()` | On Dopame `confirm()` always returns `false`, so deletes would never happen | Core functions (delete works) |
+| `0004` | The backend creates the task and image folders on start and no longer throws when they are missing | The original relies on the Docker entrypoint for that; on Dopame the data folder is empty on first start | Data kept (first start) |
+| `0005` | Every button, input and select has a readable name (icon buttons say which lane or card, e.g. "Create card: Todo"); lane card counts are written as text | The system agent works by roles and names | Agent can operate |
+| `0006` | New features: due reminder, board export, duplicate card, lane card limit | See "New features" | New features |
+| `0007` | New look, with light and dark themes that follow the system | The original default theme is a grey GNOME style | Look and feel |
+| `0008` | New feature: Chinese interface | The original has only English and Spanish | New features |
+| `0009`-`0013` | A new board starts with 3 lanes and a few sample cards (one explains how to use it), written in the interface language | The original opens empty, and a new user does not know where to start | First use |
+| `0014` | New feature: 5 actions the system agent can call | See "System agent" | Agent can call |
+| `0015` | New feature: undo a delete for a few seconds; menu confirm buttons follow the interface language | A wrong delete can be taken back; the original confirm buttons were always English | New features |
+| `0016` | New feature: switch between a **New** and a **Classic** look in the header | People who prefer the original look can have it back | New features |
+| `0017` | Lane names stay on one line; each row of a card keeps its own height | On Dopame OS a lane name was sometimes squeezed to one character wide, and a card's title row to 0 px high, so it disappeared | Look and feel |
+| `0018` | New feature: the card's **⋮** menu has "Move to (lane name)", so a card moves to another lane without dragging | Dragging is awkward on touch and in small windows; the system agent can click the named button | New features, agent can operate |
 
 One more small change happens at build time (in `scripts/build.mjs`, the original code is untouched): `@koa/multer` loads `multer` at run time through `fix-esm`, which the bundler cannot follow, so the build replaces it with a plain `require('multer')`. Same behaviour.
 
@@ -102,6 +111,9 @@ One more small change happens at build time (in `scripts/build.mjs`, the origina
    - Verify: delete a card → the bar appears; click **Undo** → the card is back; close and reopen the app → it is still there.
 7. **New / Classic look**: the select left of **Language** switches between **New** (the default, this version's design) and **Classic** (the original Adwaita colours and style). The choice is kept on this device; every feature works the same in both.
    - Verify: pick **Classic** → the board takes the original grey look; close and reopen → still Classic; pick **New** → back.
+
+8. **Move to another lane from the menu**: in a card's **⋮** menu every lane except its own has a "Move to (lane name)" button; the card moves there and stays after a reload or restart.
+   - Check: open a card's **⋮**, choose "Move to Done" -> the card appears in the **Done** lane and is still there after a reload.
 
 ## System agent
 
@@ -172,7 +184,7 @@ acdev test      # end-to-end tests in the real acde runtime
 
 ## End-to-end tests
 
-The tests in `e2e/` run in the real runtime. Each test starts with an empty data folder, so the first start is covered too. Run twice in a row on Windows with acdev 1.2.3, all 11 pass:
+The tests in `e2e/` run in the real runtime. Each test starts with an empty data folder, so the first start is covered too. Run twice in a row on Windows with acdev 1.2.3, all 12 pass:
 
 | Test | Checks |
 |---|---|
@@ -184,6 +196,7 @@ The tests in `e2e/` run in the real runtime. Each test starts with an empty data
 | Export board | the whole board as Markdown |
 | Undo delete | after Undo the card and its tags are back, and stay after a reload |
 | Look switch | Classic stays after a reload, and New comes back |
+| Move from menu | A card moves to another lane from its menu, no dragging, and stays after a reload |
 | Agent actions | list_board, create_lane, create_card, move_card, export_board |
 | Agent error | a missing lane returns a clear error |
 | Action table | calls the steps of "How to test each action" in order; every result is the one the table gives |
