@@ -2,7 +2,7 @@
 
 [中文](README.md) | English
 
-> Status: migration done, waiting for the organizers' review (2026-12-09, code commit `3f531b5`). Packaged with acdev 1.2.3 (`acdev check`, `acdev build`); the 12 end-to-end tests (2 files) pass twice in a row in the real runtime (see "End-to-end tests"). The app was also installed and opened in a Dopame OS VM on the organizers' stable image (`dopameos-20261205`); the interface and the backend both work.
+> Status: migration done, waiting for the organizers' review (2026-12-09, code commit `3f531b5`). Packaged with acdev 1.2.3-ces.7 (the CES build the organizers' CI has used since 12/08; `acdev check`, `acdev build`); the 12 end-to-end tests (2 files) pass twice in a row in the real runtime (see "End-to-end tests"). The app was also installed and opened in a Dopame OS VM on the organizers' stable image (`dopameos-20261205`); the interface and the backend both work.
 
 Tasks.md is a task board that keeps its data in files: each lane is a folder, each card is a Markdown file. This repository brings it to Dopame OS as a Dopame app with a backend.
 
@@ -169,12 +169,12 @@ Call them in this order on a freshly installed app (with the Chinese interface t
 
 ## Known issues
 
-- The organizers ask for acdev 1.2.3, which is what this app uses. acdev 2.0.7 fails on Windows when packaging an app with a backend (a path error the organizers confirmed); 1.2.3 is not affected.
+- The organizers ask for the acdev 1.2.3 line (now the CES build 1.2.3-ces.7), which is what this app uses. acdev 2.0.7 fails on Windows when packaging an app with a backend (a path error the organizers confirmed); 1.2.3 is not affected.
 - Data: closing and reopening the app keeps its data (the lanes, cards, sort order and tag colours in `ACDE_APP_DATA`). Verified in a Dopame VM (image dopameos-20261205: the data was there after quitting the app and after restarting the session). Memory: without heapMb the cap is 1 GiB, with heapMb: 1024 it is 4 GiB (FAQ Q19); this app sets no `heapMb`, so the cap is 1 GiB.
 
 ## Tool versions
 
-Following the organizers' group notice of 2026-12-03, packaged and tested with acdev **1.2.3** (stable). The SDK is in the project (`.acde-sdk/`, `file:./.acde-sdk`), so packaging needs no network.
+Following the organizers' group notice of 2026-12-03 the app used acdev 1.2.3; since 12/08 the organizers' CI uses the CES build **1.2.3-ces.7**, and the SDK and CI of this repo are on it, so it is packaged and tested with that. The SDK is in the project (`.acde-sdk/`, `file:./.acde-sdk`), so packaging needs no network.
 
 ```sh
 acdev check
@@ -184,7 +184,7 @@ acdev test      # end-to-end tests in the real acde runtime
 
 ## End-to-end tests
 
-The tests in `e2e/` run in the real runtime. Each test starts with an empty data folder, so the first start is covered too. Run twice in a row on Windows with acdev 1.2.3, all 12 pass:
+The tests in `e2e/` run in the real runtime. Each test starts with an empty data folder, so the first start is covered too. Run twice in a row on Windows with acdev 1.2.3-ces.7, all 12 pass:
 
 | Test | Checks |
 |---|---|
