@@ -72,6 +72,7 @@ acdev build
 | `0016` | New feature: switch between a **New** and a **Classic** look in the header | People who prefer the original look can have it back | New features |
 | `0017` | Lane names stay on one line; each row of a card keeps its own height | On Dopame OS a lane name was sometimes squeezed to one character wide, and a card's title row to 0 px high, so it disappeared | Look and feel |
 | `0018` | New feature: the card's **⋮** menu has "Move to (lane name)", so a card moves to another lane without dragging | Dragging is awkward on touch and in small windows; the system agent can click the named button | New features, agent can operate |
+| `0019` | The card dialog's "Due date" input and the Markdown editor area (rich-text and Markdown modes) get accessible names, so screen readers and the system agent can find them by name | Both had no name, so the agent could only click by position | Agent can operate |
 
 One more small change happens at build time (in `scripts/build.mjs`, the original code is untouched): `@koa/multer` loads `multer` at run time through `fix-esm`, which the bundler cannot follow, so the build replaces it with a plain `require('multer')`. Same behaviour.
 

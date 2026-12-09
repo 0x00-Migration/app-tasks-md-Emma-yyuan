@@ -20,6 +20,11 @@ test('a new board opens with three lanes and sample cards in the interface langu
   await expect(app!.getByRole('button', { name: zh ? '新建卡片: 待办' : 'Create card: To do' })).toHaveCount(1)
   await expect(app!.getByText(zh ? '欢迎使用 Tasks.md' : 'Welcome to Tasks.md')).toHaveCount(1)
   await expect(app!.getByText(zh ? /今天到期/ : /Due today/)).toHaveCount(1)
+  // The card dialog: the due date input and the editor area have names (system agent can operate).
+  await app!.getByRole('button', { name: zh ? /打开看板 示例/ : /Open the board Sample/ }).click()
+  await expect(app!.getByLabel(zh ? '到期日' : 'Due date')).toHaveCount(1)
+  const editorAreas = app!.getByLabel(zh ? '卡片内容（Markdown）' : 'Card content (Markdown)')
+  expect(await editorAreas.count()).toBeGreaterThan(0)
 })
 
 test('a new card is saved and still there after a reload', async ({ app }) => {
